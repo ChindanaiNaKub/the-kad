@@ -1,0 +1,61 @@
+shop,item_th,item_en,category,pack_g,pack_count,pack_price_thb,price_per_100g_as_sold,source_url,price_date,collected_at,note
+Big C Online,ข้าวสารหอมมะลิ,jasmine rice,carb,5000,1,145.00,2.90,https://www.bigc.co.th/product/sandee-rice-jasmine-rice-100-5-kg.7431917,2026-11-28,2026-11-28T16:07:49+07:00,5 kg bag; promo -12% vs 165
+Big C Online,ข้าวกล้อง,brown rice,carb,5000,1,179.00,3.58,https://www.bigc.co.th/product/sandee-brown-rice-5-kg.172,2026-11-28,2026-11-28T16:07:49+07:00,5 kg bag
+Big C Online,ไข่ไก่เบอร์ 3,chicken egg grade 3,protein,1500,30,144.00,9.60,https://www.bigc.co.th/product/we-are-fresh-fresh-egg-no-3-30-pcs.11013961,2026-11-28,2026-11-28T16:07:49+07:00,approx 50 g/egg; 30-egg tray
+Big C Online,อกไก่,chicken breast,protein,1000,1,109.00,10.90,https://www.bigc.co.th/product/sun-valley-frozen-chicken-skinless-boneless-breast-1-000-g.14226051,2026-11-28,2026-11-28T16:07:49+07:00,"frozen, skinless; 1 kg bag, sold per bag"
+Big C Online,สันในหมู,pork tenderloin,protein,1000,1,155.00,15.50,https://www.bigc.co.th/product/we-are-fresh-pork-fillet-0211121.58767,2026-11-28,2026-11-28T16:07:49+07:00,"sold by weight; price per kg, pack_g is a 1 kg basis"
+Big C Online,สันนอกหมู,pork loin,protein,500,1,95.00,19.00,https://www.bigc.co.th/product/betagro-hygienic-pork-loin-500-g.13582144,2026-11-28,2026-11-28T16:07:49+07:00,500 g tray
+Big C Online,สามชั้นหมู,pork belly,protein,1000,1,215.00,21.50,https://www.bigc.co.th/product/we-are-fresh-frozen-belly-shabu-shabu-sliced-pork-1-000-g.14226014,2026-11-28,2026-11-28T16:07:49+07:00,frozen shabu slices; 1 kg bag
+Big C Online,เต้าหู้แข็ง,firm tofu,protein,200,1,32.00,16.00,https://www.bigc.co.th/product/ang-kee-white-tofu-hard-200-g.25534,2026-11-28,2026-11-28T16:07:49+07:00,200 g block
+Big C Online,ถั่วเขียว,mung bean,protein,500,1,39.00,7.80,https://www.bigc.co.th/product/raitip-green-bean-500g.1612,2026-11-28,2026-11-28T16:07:49+07:00,500 g bag
+Big C Online,ปลาทู,short mackerel,protein,170,1,59.00,34.71,https://www.bigc.co.th/product/we-are-fresh-steamed-mackerel-fish-170-g.9129705,2026-11-28,2026-11-28T16:07:49+07:00,"steamed (cooked) mackerel, 170 g pack; not raw"
+Big C Online,ผักบุ้งจีน,morning glory,veg,150,1,35.00,23.33,https://www.bigc.co.th/product/we-are-fresh-organic-chinese-water-spinach-150-g-2000006464026.92354,2026-11-28,2026-11-28T16:07:49+07:00,"organic, 150 g pack"
+Big C Online,กะหล่ำปลี,cabbage,veg,400,1,25.00,6.25,https://www.bigc.co.th/product/we-are-fresh-cabbage-pack-400-g.85611,2026-11-28,2026-11-28T16:07:49+07:00,400 g pack
+Big C Online,แตงกวา,cucumber,veg,250,1,38.00,15.20,https://www.bigc.co.th/product/we-are-fresh-organic-cucumber-250g.92367,2026-11-28,2026-11-28T16:07:49+07:00,"organic, 250 g pack"
+Big C Online,มะเขือเทศ,tomato,veg,400,1,55.00,13.75,https://www.bigc.co.th/product/we-are-fresh-thomas-tomato-pack.85494,2026-11-28,2026-11-28T16:07:49+07:00,400 g pack
+Big C Online,แครอท,carrot,veg,1000,1,19.00,1.90,https://www.bigc.co.th/product/carrot-0214803.26492,2026-11-28,2026-11-28T16:07:49+07:00,"sold by weight; price per kg, pack_g is a 1 kg basis"
+Big C Online,หอมหัวใหญ่,onion,veg,500,1,29.00,5.80,https://www.bigc.co.th/product/northern-farm-onion-500-g.85593,2026-11-28,2026-11-28T16:07:49+07:00,500 g pack
+Big C Online,กระเทียม,garlic,veg,150,1,29.00,19.33,https://www.bigc.co.th/product/tontawan-garlic-clove-150-g.43690,2026-11-28,2026-11-28T16:07:49+07:00,"peeled Thai garlic, 150 g"
+Big C Online,พริกขี้หนู,bird chili,veg,,,,,https://www.bigc.co.th/search?q=%E0%B8%9E%E0%B8%A3%E0%B8%B4%E0%B8%81%E0%B8%82%E0%B8%B5%E0%B9%89%E0%B8%AB%E0%B8%99%E0%B8%B9,2026-11-28,2026-11-28T16:07:49+07:00,"no fresh bird chili listed; nearest is fresh พริกจินดา 50 g at 33 baht (different variety), not used"
+Big C Online,มะนาว,lime,veg,180,4,21.00,11.67,https://www.bigc.co.th/product/limes-pack-4.64520,2026-11-28,2026-11-28T16:07:49+07:00,"approx 45 g/fruit, 4-fruit pack"
+Big C Online,ผักชี,coriander,veg,,,,,https://www.bigc.co.th/search?q=%E0%B8%9C%E0%B8%B1%E0%B8%81%E0%B8%8A%E0%B8%B5,2026-11-28,2026-11-28T16:07:49+07:00,"no pure coriander pack; only a mixed 100 g spring-onion+coriander pack, composition not stated"
+Big C Online,ต้นหอม,spring onion,veg,100,1,32.00,32.00,https://www.bigc.co.th/product/we-are-fresh-spring-onion-100g.15743147,2026-11-28,2026-11-28T16:07:49+07:00,100 g pack
+Big C Online,บร็อคโคลี่,broccoli,veg,1000,1,59.00,5.90,https://www.bigc.co.th/product/broccoli-0213337.26477,2026-11-28,2026-11-28T16:07:49+07:00,"sold by weight; price per kg, pack_g is a 1 kg basis"
+Big C Online,เห็ดนางฟ้า,oyster mushroom,veg,,,,,https://www.bigc.co.th/search?q=%E0%B9%80%E0%B8%AB%E0%B9%87%E0%B8%94%E0%B8%99%E0%B8%B2%E0%B8%87%E0%B8%9F%E0%B9%89%E0%B8%B2,2026-11-28,2026-11-28T16:07:49+07:00,"not listed online; only shimeji, shiitake, enoki and snow mushroom"
+Big C Online,ฟักทอง,pumpkin,veg,1000,1,25.00,2.50,https://www.bigc.co.th/product/pumpkin-0213449.26479,2026-11-28,2026-11-28T16:07:49+07:00,"sold by weight; price per kg, pack_g is a 1 kg basis"
+Big C Online,น้ำมันพืช,cooking oil,fat,1000,1,52.00,5.20,https://www.bigc.co.th/product/angoon-brand-100-refined-soybean-oil-1-l.711,2026-11-28,2026-11-28T16:07:49+07:00,1 L bottle; 1 ml = 1 g
+Big C Online,ถั่วลิสง,peanut,fat,500,1,47.00,9.40,https://www.bigc.co.th/product/rai-tip-peanuts-500g.4316,2026-11-28,2026-11-28T16:07:49+07:00,500 g bag
+Big C Online,น้ำปลา,fish sauce,seasoning,700,1,23.50,3.36,https://www.bigc.co.th/product/tipparos-genuine-fish-sauce-700-cc.233,2026-11-28,2026-11-28T16:07:49+07:00,700 ml bottle; 1 ml = 1 g
+Big C Online,ซีอิ๊วขาว,light soy sauce,seasoning,700,1,49.00,7.00,https://www.bigc.co.th/product/light-soy-sauce-nguan-chiang-formula-1-1700-cc.8239,2026-11-28,2026-11-28T16:07:49+07:00,700 ml bottle; 1 ml = 1 g
+Big C Online,น้ำตาลทราย,sugar,seasoning,1000,1,25.00,2.50,https://www.bigc.co.th/product/wangkanai-sugar-white-color-1-kg.560,2026-11-28,2026-11-28T16:07:49+07:00,1 kg bag
+Big C Online,เกลือ,salt,seasoning,1000,1,18.00,1.80,https://www.bigc.co.th/product/prungthip-salt-1000-g.31287,2026-11-28,2026-11-28T16:07:49+07:00,"iodised, 1 kg bag"
+Makro,ข้าวสารหอมมะลิ,jasmine rice,carb,5000,1,190.00,3.80,https://www.makro.pro/th/p/xbc8fjr-6761202680003,2026-11-28,2026-11-28T16:07:49+07:00,5 kg bag; promo -12% vs 218
+Makro,ข้าวกล้อง,brown rice,carb,2000,1,115.00,5.75,https://www.makro.pro/th/p/z4q2atc-7497427255491,2026-11-28,2026-11-28T16:07:49+07:00,2 kg bag
+Makro,ไข่ไก่เบอร์ 3,chicken egg grade 3,protein,1500,30,139.00,9.27,https://www.makro.pro/th/p/m-grf9b-6974566957251,2026-11-28,2026-11-28T16:07:49+07:00,approx 50 g/egg; 30-egg tray with lid
+Makro,อกไก่,chicken breast,protein,1000,1,82.00,8.20,https://www.makro.pro/th/p/py0fb4h-7606382067907,2026-11-28,2026-11-28T16:07:49+07:00,1 kg pack; price shown per kg
+Makro,สันในหมู,pork tenderloin,protein,1000,1,151.00,15.10,https://www.makro.pro/th/p/zharvrq-7606385672387,2026-11-28,2026-11-28T16:07:49+07:00,1 kg pack; price shown per kg
+Makro,สันนอกหมู,pork loin,protein,1000,1,133.00,13.30,https://www.makro.pro/th/p/3uc97Gi-291270989495295,2026-11-28,2026-11-28T16:07:49+07:00,1 kg pack; price shown per kg
+Makro,สามชั้นหมู,pork belly,protein,1000,1,159.00,15.90,https://www.makro.pro/th/p/2sx5acb-7606384230595,2026-11-28,2026-11-28T16:07:49+07:00,1 kg pack; price shown per kg
+Makro,เต้าหู้แข็ง,firm tofu,protein,150,1,27.00,18.00,https://www.makro.pro/th/p/ce-kih5-7204435034307,2026-11-28,2026-11-28T16:07:49+07:00,"firm white tofu, 150 g"
+Makro,ถั่วเขียว,mung bean,protein,500,1,34.00,6.80,https://www.makro.pro/th/p/kvrqyo-7115339432131,2026-11-28,2026-11-28T16:07:49+07:00,500 g bag
+Makro,ปลาทู,short mackerel,protein,1000,1,103.00,10.30,https://www.makro.pro/th/p/a6If8MD-84925777539568,2026-11-28,2026-11-28T16:07:49+07:00,"1 kg pack, 8-12 fish/kg"
+Makro,ผักบุ้งจีน,morning glory,veg,500,1,22.00,4.40,https://www.makro.pro/th/p/p6eqk2y-7078709592259,2026-11-28,2026-11-28T16:07:49+07:00,500 g pack
+Makro,กะหล่ำปลี,cabbage,veg,500,1,12.00,2.40,https://www.makro.pro/th/p/qnkxs4n-7325007478979,2026-11-28,2026-11-28T16:07:49+07:00,500 g pack
+Makro,แตงกวา,cucumber,veg,500,1,17.00,3.40,https://www.makro.pro/th/p/uidlmq_-6976617611459,2026-11-28,2026-11-28T16:07:49+07:00,500 g pack
+Makro,มะเขือเทศ,tomato,veg,1000,1,39.00,3.90,https://www.makro.pro/th/p/genggew-7275696226499,2026-11-28,2026-11-28T16:07:49+07:00,1 kg pack
+Makro,แครอท,carrot,veg,1000,1,17.00,1.70,https://www.makro.pro/th/p/lju7pp8-7606383542467,2026-11-28,2026-11-28T16:07:49+07:00,1 kg pack; import origin
+Makro,หอมหัวใหญ่,onion,veg,500,1,29.00,5.80,https://www.makro.pro/th/p/egnqgfz-6976618070211,2026-11-28,2026-11-28T16:07:49+07:00,500 g pack
+Makro,กระเทียม,garlic,veg,250,1,35.00,14.00,https://www.makro.pro/th/p/hj7ow8d-7499757977795,2026-11-28,2026-11-28T16:07:49+07:00,"peeled Thai garlic, 250 g"
+Makro,พริกขี้หนู,bird chili,veg,300,1,30.00,10.00,https://www.makro.pro/th/p/p26mbck-7193008767171,2026-11-28,2026-11-28T16:07:49+07:00,"red bird chili, 300 g"
+Makro,มะนาว,lime,veg,450,10,45.00,10.00,https://www.makro.pro/th/p/sha86hi-7275698356419,2026-11-28,2026-11-28T16:07:49+07:00,"approx 45 g/fruit, 10-fruit pack"
+Makro,ผักชี,coriander,veg,150,1,21.00,14.00,https://www.makro.pro/th/p/n6xrcdq-7275698290883,2026-11-28,2026-11-28T16:07:49+07:00,150 g pack
+Makro,ต้นหอม,spring onion,veg,150,1,21.00,14.00,https://www.makro.pro/th/p/0icxzsi-7275698028739,2026-11-28,2026-11-28T16:07:49+07:00,150 g pack
+Makro,บร็อคโคลี่,broccoli,veg,1000,1,59.00,5.90,https://www.makro.pro/th/p/koz5fnb-7606385246403,2026-11-28,2026-11-28T16:07:49+07:00,"sold by weight; price per kg, pack_g is a 1 kg basis"
+Makro,เห็ดนางฟ้า,oyster mushroom,veg,,,,,https://www.makro.pro/c/search?q=%E0%B9%80%E0%B8%AB%E0%B9%87%E0%B8%94%E0%B8%99%E0%B8%B2%E0%B8%87%E0%B8%9F%E0%B9%89%E0%B8%B2,2026-11-28,2026-11-28T16:07:49+07:00,"not listed; only organic oyster mushroom (เห็ดนางรม, 100 g, 39 baht), a different species"
+Makro,ฟักทอง,pumpkin,veg,1000,1,20.00,2.00,https://www.makro.pro/th/p/0up56PS-965672142421683,2026-11-28,2026-11-28T16:07:49+07:00,"sold by weight; price per kg, 4-5 kg fruit; pack_g is a 1 kg basis"
+Makro,น้ำมันพืช,cooking oil,fat,3000,3,156.00,5.20,https://www.makro.pro/th/p/8t5of0h-6974524883139,2026-11-28,2026-11-28T16:07:49+07:00,3 x 1 L bottles; 1 ml = 1 g
+Makro,ถั่วลิสง,peanut,fat,500,1,48.00,9.60,https://www.makro.pro/th/p/b85u6hr-6974756913347,2026-11-28,2026-11-28T16:07:49+07:00,500 g bag
+Makro,น้ำปลา,fish sauce,seasoning,700,1,32.00,4.57,https://www.makro.pro/th/p/MxBUIcc-274346112267996,2026-11-28,2026-11-28T16:07:49+07:00,700 ml bottle; 1 ml = 1 g
+Makro,ซีอิ๊วขาว,light soy sauce,seasoning,2000,1,109.00,5.45,https://www.makro.pro/th/p/6z2qnfs-6761215983811,2026-11-28,2026-11-28T16:07:49+07:00,2 L bottle; 1 ml = 1 g
+Makro,น้ำตาลทราย,sugar,seasoning,5000,5,125.00,2.50,https://www.makro.pro/th/p/ffilnxm-6761204515011,2026-11-28,2026-11-28T16:07:49+07:00,5 x 1 kg bags
+Makro,เกลือ,salt,seasoning,1000,1,18.00,1.80,https://www.makro.pro/th/p/xqa3qv8-6761192980675,2026-11-28,2026-11-28T16:07:49+07:00,"iodised, 1 kg bag"
