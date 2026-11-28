@@ -119,20 +119,25 @@ interface ShopSolve {
 
 function buildCandidates(
   offers: Offer[],
-  shop: string,
+  shop: string | null,
   input: SolveInput,
 ): Candidate[] {
-  const seen = new Set<string>();
   const peopleDays = input.people * input.days;
-  return offers
-    .filter((offer) => offer.orderable && offer.shop === shop)
+  const available = offers
+    .filter((offer) => offer.orderable)
+    .filter((offer) => shop === null || offer.shop === shop)
     .filter((offer) => offer.category in CATEGORY_CAPS_G)
-    .filter((offer) => !isExcluded(offer, input.exclusions))
-    .filter((offer) => {
-      if (seen.has(offer.itemId)) return false;
-      seen.add(offer.itemId);
-      return true;
-    })
+    .filter((offer) => !isExcluded(offer, input.exclusions));
+
+  const byItem = new Map<string, Offer>();
+  for (const offer of available) {
+    const previous = byItem.get(offer.itemId);
+    if (!previous || offer.pricePer100gEdible < previous.pricePer100gEdible) {
+      byItem.set(offer.itemId, offer);
+    }
+  }
+
+  return [...byItem.values()]
     .sort((a, b) => a.itemId.localeCompare(b.itemId))
     .map((offer) => {
       const capTotalG =
@@ -224,9 +229,9 @@ function evaluate(
     score = -(energyViolation + proteinViolation) * 1000 - customerTotal * 0.01 - penalty;
   } else if (mode === "protein_per_baht") {
     score =
-      customerTotal > 0 ? (proteinG / customerTotal) * 1000 - customerTotal * 0.01 - penalty : -Infinity;
+      customerTotal > 0 ? (proteinG / customerTotal) * 1000 - customerTotal * 0.01 - penalty - energyViolation * 1000 : -Infinity;
   } else {
-    score = distinct * 100 - customerTotal * 0.01 - penalty;
+    score = distinct * 100 - customerTotal * 0.01 - penalty - energyViolation * 1000;
   }
 
   return {
@@ -268,7 +273,7 @@ function search(
 ): { best: Evaluation; bestUnderBudget: Evaluation | null } {
   const mode = input.mode;
   const maxDepth = opts.maxDepth ?? 14;
-  const width = opts.beamWidth ?? 60;
+  const width = opts.beamWidth ?? 40;
   const budgetLimit = opts.unlimitedBudget ? Infinity : input.budgetThb;
 
   const empty: Evaluation = evaluate(
@@ -328,7 +333,7 @@ function search(
 
 function solveShop(
   allOffers: Offer[],
-  shop: string,
+  shop: string | null,
   input: SolveInput,
 ): ShopSolve {
   const candidates = buildCandidates(allOffers, shop, input);
@@ -421,14 +426,13 @@ function itemReason(
     return `${o.itemTh}: ${(share * 100).toFixed(0)}% ของน้ำหนัก, ${density}, ${price}`;
   }
   if (mode === "self_pick") {
-    return `${o.itemTh}: ต้องการ ${Math.round(consumed)} ก. ที่กินได้ → ${Math.round(purchased)} ก. จากแพ็ก, ${price}`;
+    return `${o.itemTh}: ต้องการ ${Math.round(consumed)} ก. ที่กินได้ → ${Math.round(purchased)} ก. จากหน่วยซื้อ, ${price}`;
   }
   return `${o.itemTh}: ${density}, ${price} — ต้นทุนต่ำต่อหน่วย`;
 }
 
 function buildResult(
   offers: Offer[],
-  shop: string,
   candidates: Candidate[],
   evaluation: Evaluation,
   input: SolveInput,
@@ -448,6 +452,8 @@ function buildResult(
     const surplusCost = purchased > 0 ? cost * (surplusG / purchased) : 0;
     const share = evaluation.weightG > 0 ? purchased / evaluation.weightG : 0;
     items.push({
+      shop: c.offer.shop,
+      vendor: c.offer.vendor,
       itemId: c.offer.itemId,
       itemTh: c.offer.itemTh,
       itemEn: c.offer.itemEn,
@@ -475,6 +481,8 @@ function buildResult(
 
   const nutrition = nutrientSummary(evaluation.energyKcal, evaluation.proteinG, input);
   const customerTotal = round2(evaluation.customerTotal);
+  const itemShops = [...new Set(items.map((item) => item.shop))].sort();
+  const shop = itemShops.length > 0 ? itemShops.join(" + ") : null;
   const warnings: string[] = [];
   if (input.exclusions.length > 0) {
     warnings.push("ระบบไม่รับประกันปลอดสารก่อภูมิแพ้หรือการปนเปื้อนข้าม");
@@ -485,7 +493,7 @@ function buildResult(
   const surplusValue = items.reduce((sum, item) => sum + item.surplusCost, 0);
   if (surplusValue > 0.01) {
     warnings.push(
-      `มีส่วนเกินจากแพ็ก มูลค่า ฿${surplusValue.toFixed(2)} (คิดเงินแล้วแต่ยังกินไม่หมดในช่วงนี้)`,
+      `มีส่วนเกินจากหน่วยซื้อ มูลค่า ฿${surplusValue.toFixed(2)} (คิดเงินแล้วแต่ยังกินไม่หมดในช่วงนี้)`,
     );
   }
   if (status === "over_budget") {
@@ -497,8 +505,11 @@ function buildResult(
     warnings.push("ตะกร้ายังไม่เข้าช่วงพลังงาน/โปรตีนที่ตั้งไว้");
   }
   warnings.push(
-    "ราคาอ้างอิงจากร้านออนไลน์ ณ 28 พ.ย. 2569; ตลาดกลางเป็น benchmark ต่อรายการ ไม่ใช่ร้านที่สั่งได้",
+    "ราคาร้านเป็นข้อมูลจำลองสำหรับเดโม; ราคาตลาดกลาง พณ.จ. 28 ส.ค. 2569 ใช้เป็น benchmark ต่อรายการ",
   );
+  if (itemShops.length > 1) {
+    warnings.push("ตะกร้านี้รวมของจากหลายตลาด; ต้องรับของแยกตามตลาด");
+  }
 
   const reasons: string[] = [];
   if (status === "ok") {
@@ -535,118 +546,78 @@ function buildResult(
   };
 }
 
-function shopRank(e: Evaluation, mode: SolveInput["mode"]): number {
-  if (mode === "protein_per_baht") {
-    return e.customerTotal > 0 ? (e.proteinG / e.customerTotal) * 1000 - e.customerTotal * 0.01 : -Infinity;
-  }
-  if (mode === "diverse") {
-    return e.distinct * 100 - e.customerTotal * 0.01;
-  }
-  return -e.customerTotal;
-}
-
 function solveSelfPick(allOffers: Offer[], input: SolveInput): SolveResult {
   const lines: SelfPickLine[] = (input.selfPick ?? []).filter((line) => line.grams > 0);
   const shops = [...new Set(allOffers.filter((o) => o.orderable).map((o) => o.shop))].sort();
   const market = marketReferenceMap(allOffers);
   const fee = deliveryFee(input.fulfillment ?? { type: "pickup" });
 
-  let best: SolveResult | null = null;
-  const comparison: ShopTotal[] = [];
+  const pickOffer = (itemId: string): Offer | undefined =>
+    allOffers
+      .filter((o) => o.orderable && o.itemId === itemId)
+      .filter((o) => !isExcluded(o, input.exclusions))
+      .sort(
+        (a, b) =>
+          a.pricePer100gEdible - b.pricePer100gEdible ||
+          a.shop.localeCompare(b.shop),
+      )[0];
 
-  for (const shop of shops) {
-    const offersForShop = allOffers.filter((o) => o.orderable && o.shop === shop);
-    const items: BasketItem[] = [];
-    let goods = 0;
-    let complete = true;
-    let energy = 0;
-    let protein = 0;
+  const items: BasketItem[] = [];
+  let goods = 0;
+  let energy = 0;
+  let protein = 0;
 
-    for (const line of lines) {
-      const offer = offersForShop.find((o) => o.itemId === line.itemId);
-      if (!offer) {
-        complete = false;
-        continue;
-      }
-      const packEdible = (offer.packG * offer.edibleYieldPct) / 100;
-      const packs = Math.max(1, Math.ceil(line.grams / Math.max(packEdible, 0.0001)));
-      const purchased = packs * packEdible;
-      const consumed = Math.min(line.grams, purchased);
-      const cost = packs * offer.packPriceThb;
-      goods += cost;
-      energy += (consumed / 100) * offer.energyKcalPer100g;
-      protein += (consumed / 100) * offer.proteinGPer100g;
-      items.push({
-        itemId: offer.itemId,
-        itemTh: offer.itemTh,
-        itemEn: offer.itemEn,
-        category: offer.category,
-        packs,
-        packG: offer.packG,
-        packCount: offer.packCount,
-        unitPrice: offer.packPriceThb,
-        purchasedAsSoldG: offer.edibleYieldPct > 0 ? (purchased * 100) / offer.edibleYieldPct : purchased,
-        purchasedEdibleG: purchased,
-        consumedEdibleG: consumed,
-        surplusG: purchased - consumed,
-        surplusCost: round2(cost * ((purchased - consumed) / purchased)),
-        cost: round2(cost),
-        energyKcal: (consumed / 100) * offer.energyKcalPer100g,
-        proteinG: (consumed / 100) * offer.proteinGPer100g,
-        pricePer100gEdible: offer.pricePer100gEdible,
-        marketRef: market.get(offer.itemId) ?? null,
-        reason: itemReason(
-          {
-            offer,
-            packEdibleG: packEdible,
-            maxPacks: packs,
-            capTotalG: Infinity,
-          },
-          purchased,
-          consumed,
-          purchased > 0 ? consumed / purchased : 0,
-          "self_pick",
-        ),
-      });
-    }
-
-    if (!complete || items.length === 0) continue;
-
-    const service = goods * SERVICE_FEE_RATE;
-    const total = goods + service + fee;
-    comparison.push({
-      shop,
-      goodsBase: round2(goods),
-      serviceFee: round2(service),
-      deliveryFee: fee,
-      customerTotal: round2(total),
-      shopPayout: round2(goods),
+  for (const line of lines) {
+    const offer = pickOffer(line.itemId);
+    if (!offer) continue;
+    const packEdible = (offer.packG * offer.edibleYieldPct) / 100;
+    const packs = Math.max(1, Math.ceil(line.grams / Math.max(packEdible, 0.0001)));
+    const purchased = packs * packEdible;
+    const consumed = Math.min(line.grams, purchased);
+    const cost = packs * offer.packPriceThb;
+    goods += cost;
+    energy += (consumed / 100) * offer.energyKcalPer100g;
+    protein += (consumed / 100) * offer.proteinGPer100g;
+    items.push({
+      shop: offer.shop,
+      vendor: offer.vendor,
+      itemId: offer.itemId,
+      itemTh: offer.itemTh,
+      itemEn: offer.itemEn,
+      category: offer.category,
+      packs,
+      packG: offer.packG,
+      packCount: offer.packCount,
+      unitPrice: offer.packPriceThb,
+      purchasedAsSoldG:
+        offer.edibleYieldPct > 0
+          ? (purchased * 100) / offer.edibleYieldPct
+          : purchased,
+      purchasedEdibleG: purchased,
+      consumedEdibleG: consumed,
+      surplusG: purchased - consumed,
+      surplusCost: round2(cost * ((purchased - consumed) / purchased)),
+      cost: round2(cost),
+      energyKcal: (consumed / 100) * offer.energyKcalPer100g,
+      proteinG: (consumed / 100) * offer.proteinGPer100g,
+      pricePer100gEdible: offer.pricePer100gEdible,
+      marketRef: market.get(offer.itemId) ?? null,
+      reason: itemReason(
+        {
+          offer,
+          packEdibleG: packEdible,
+          maxPacks: packs,
+          capTotalG: Infinity,
+        },
+        purchased,
+        consumed,
+        purchased > 0 ? consumed / purchased : 0,
+        "self_pick",
+      ),
     });
-    const result: SolveResult = {
-      mode: "self_pick",
-      status: total > input.budgetThb + 0.005 ? "over_budget" : "ok",
-      shop,
-      currency: "THB",
-      budget: input.budgetThb,
-      goodsBase: round2(goods),
-      serviceFee: round2(service),
-      deliveryFee: fee,
-      customerTotal: round2(total),
-      shopPayout: round2(goods),
-      budgetGap: round2(input.budgetThb - total),
-      items,
-      nutrition: nutrientSummary(energy, protein, input),
-      shopComparison: [],
-      reasons: ["เทียบร้านจากรายการที่เลือก รวมค่าส่ง"],
-      warnings: [
-        "ระบบไม่รับประกันปลอดสารก่อภูมิแพ้จากการปนเปื้อนข้าม",
-        ...(fee > 0 ? ["ค่าส่งเป็นประมาณการจาก Grab Express"] : []),
-      ],
-    };
-    if (!best || result.customerTotal < best.customerTotal) best = result;
   }
 
-  if (!best) {
+  if (items.length === 0) {
     return {
       mode: "self_pick",
       status: "no_result",
@@ -662,13 +633,70 @@ function solveSelfPick(allOffers: Offer[], input: SolveInput): SolveResult {
       items: [],
       nutrition: nutrientSummary(0, 0, input),
       shopComparison: [],
-      reasons: ["ไม่มีรายการที่เลือกในร้านที่สั่งได้"],
+      reasons: ["ไม่มีรายการที่เลือกในตลาดที่สั่งได้"],
       warnings: [],
     };
   }
 
-  best.shopComparison = comparison;
-  return best;
+  const comparison: ShopTotal[] = [];
+  for (const shop of shops) {
+    const offersForShop = allOffers.filter((o) => o.orderable && o.shop === shop);
+    let complete = true;
+    let shopGoods = 0;
+    for (const line of lines) {
+      const offer = offersForShop
+        .filter(
+          (o) => o.itemId === line.itemId && !isExcluded(o, input.exclusions),
+        )
+        .sort((a, b) => a.pricePer100gEdible - b.pricePer100gEdible)[0];
+      if (!offer) {
+        complete = false;
+        break;
+      }
+      const packEdible = (offer.packG * offer.edibleYieldPct) / 100;
+      const packs = Math.max(1, Math.ceil(line.grams / Math.max(packEdible, 0.0001)));
+      shopGoods += packs * offer.packPriceThb;
+    }
+    if (!complete) continue;
+    const shopService = shopGoods * SERVICE_FEE_RATE;
+    comparison.push({
+      shop,
+      goodsBase: round2(shopGoods),
+      serviceFee: round2(shopService),
+      deliveryFee: fee,
+      customerTotal: round2(shopGoods + shopService + fee),
+      shopPayout: round2(shopGoods),
+    });
+  }
+
+  const service = goods * SERVICE_FEE_RATE;
+  const total = goods + service + fee;
+  const itemShops = [...new Set(items.map((item) => item.shop))].sort();
+  return {
+    mode: "self_pick",
+    status: total > input.budgetThb + 0.005 ? "over_budget" : "ok",
+    shop: itemShops.join(" + "),
+    currency: "THB",
+    budget: input.budgetThb,
+    goodsBase: round2(goods),
+    serviceFee: round2(service),
+    deliveryFee: fee,
+    customerTotal: round2(total),
+    shopPayout: round2(goods),
+    budgetGap: round2(input.budgetThb - total),
+    items,
+    nutrition: nutrientSummary(energy, protein, input),
+    shopComparison: comparison,
+    reasons: ["เลือกเอง: เลือกของถูกที่สุดต่อรายการจากตลาดที่สั่งได้"],
+    warnings: [
+      "ระบบไม่รับประกันปลอดสารก่อภูมิแพ้จากการปนเปื้อนข้าม",
+      ...(fee > 0 ? ["ค่าส่งเป็นประมาณการจาก Grab Express"] : []),
+      "ราคาร้านเป็นข้อมูลจำลองสำหรับเดโม; ราคาตลาดกลาง พณ.จ. 28 ส.ค. 2569 ใช้เป็น benchmark ต่อรายการ",
+      ...(itemShops.length > 1
+        ? ["ตะกร้านี้รวมของจากหลายตลาด; ต้องรับของแยกตามตลาด"]
+        : []),
+    ],
+  };
 }
 
 export function solve(input: SolveInput, allOffers: Offer[]): SolveResult {
@@ -676,12 +704,9 @@ export function solve(input: SolveInput, allOffers: Offer[]): SolveResult {
     return solveSelfPick(allOffers, input);
   }
 
-  const shops = [...new Set(allOffers.filter((o) => o.orderable).map((o) => o.shop))].sort();
-  const solved = shops
-    .map((shop) => ({ shop, ...solveShop(allOffers, shop, input) }))
-    .filter((entry) => entry.best !== null);
+  const cross = solveShop(allOffers, null, input);
 
-  if (solved.length === 0) {
+  if (cross.best === null) {
     return {
       mode: input.mode,
       status: "no_result",
@@ -702,39 +727,27 @@ export function solve(input: SolveInput, allOffers: Offer[]): SolveResult {
     };
   }
 
-  const comparison: ShopTotal[] = solved.map(({ shop, best }) => ({
-    shop,
-    goodsBase: round2(best!.goodsBase),
-    serviceFee: round2(best!.serviceFee),
-    deliveryFee: best!.deliveryFee,
-    customerTotal: round2(best!.customerTotal),
-    shopPayout: round2(best!.goodsBase),
-  }));
-
-  const winner = solved.reduce((best, current) =>
-    shopRank(current.best!, input.mode) > shopRank(best.best!, input.mode) ? current : best,
-  );
-
+  const winner = cross;
   const underBudget = winner.bestUnderBudget !== null;
+  const winnerNutrition = nutrientSummary(
+    winner.best!.energyKcal,
+    winner.best!.proteinG,
+    input,
+  );
   const status: SolveStatus = !underBudget
     ? "over_budget"
-    : input.mode === "target_first" &&
-        !(
-          nutrientSummary(winner.best!.energyKcal, winner.best!.proteinG, input)
-            .energyInRange &&
-          nutrientSummary(winner.best!.energyKcal, winner.best!.proteinG, input)
-            .proteinInRange
+    : !(
+          winnerNutrition.energyInRange && winnerNutrition.proteinInRange
         )
       ? "target_gap"
       : "ok";
 
   return buildResult(
     allOffers,
-    winner.shop,
     winner.candidates,
     winner.best!,
     input,
     status,
-    comparison,
+    [],
   );
 }

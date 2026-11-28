@@ -55,6 +55,7 @@ export function parseOffers(csv: string): Offer[] {
     .filter((row) => row.length > 1)
     .map((row) => ({
       shop: get(row, "shop"),
+      vendor: get(row, "vendor"),
       orderable: get(row, "orderable") === "true",
       itemId: get(row, "item_id"),
       itemTh: get(row, "item_th"),
@@ -74,6 +75,8 @@ export function parseOffers(csv: string): Offer[] {
         .map((a) => a.trim())
         .filter((a) => a && a !== "none"),
       pieceG: nullableNum(get(row, "piece_g")),
+      mock: get(row, "mock") === "true",
+      priceBasis: get(row, "price_basis"),
       sourceUrl: get(row, "source_url"),
       priceDate: get(row, "price_date"),
       note: get(row, "note"),

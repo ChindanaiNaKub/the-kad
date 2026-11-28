@@ -1,0 +1,3 @@
+# Mock local markets instead of chain retailers
+
+The team has no partner shop, no market visit, and no budget to collect live vendor prices before the deadline. We dropped Big C, Makro and Lotus's, and replaced them with three **mock shops** that use real Chiang Mai market names: Ton Payom for fresh goods, Warorot for dry goods, and Muang Mai with five mock meat stalls and five mock vegetable stalls. All shop and vendor prices are **mock prices** generated for the demo, not vendor quotes. The PCO weekly report of 28 Aug 2026 stays as a dated **market reference** per item, so the twist still has real Chiang Mai evidence. We accept the trade-off: the basket is not a real quote, and the UI must label every shop and vendor as mock.

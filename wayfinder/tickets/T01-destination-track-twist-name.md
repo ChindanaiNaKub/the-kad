@@ -15,7 +15,7 @@ blocked-by: []
 
 - Destination: เดโม 1 งานจริง + สไลด์ 8 หน้า + Safety Slide + Submission doc. ไม่ใช่แอปครบทุกฟีเจอร์.
 - Team: dev 3 คน รวมคนพิตช์. ไม่มีคนไปตลาด. ไม่มีร้านจริง.
-- Success bar: เอาแชมป์ track. จุดต่าง = ราคาจริงมีวันที่ + ออเดอร์ถึงร้านในแอป.
+- Success bar: เอาแชมป์ track. จุดต่าง = benchmark ราคาจริงที่มีวันที่ + ราคาร้านจำลอง + ออเดอร์ถึงร้านในแอป.
 - Track: **Smart Business**.
 - Twist: **A** only. ไม่เคลม B หรือ C.
 - Name: **เดอะกาด (The Kad)**.

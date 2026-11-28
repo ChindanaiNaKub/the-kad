@@ -170,8 +170,19 @@ describe("solver", () => {
     }
   });
 
-  it("compares both orderable shops", () => {
-    const result = solve(demo, offers);
+  it("compares both orderable shops on the same self-pick list", () => {
+    const result = solve(
+      {
+        ...demo,
+        mode: "self_pick",
+        budgetThb: 1000,
+        selfPick: [
+          { itemId: "egg", grams: 500 },
+          { itemId: "garlic", grams: 250 },
+        ],
+      },
+      offers,
+    );
     expect(result.shopComparison).toHaveLength(2);
     for (const total of result.shopComparison) {
       expect(total.customerTotal).toBeCloseTo(
@@ -187,5 +198,41 @@ describe("solver", () => {
     expect(result.nutrition.energyInRange).toBe(true);
     expect(result.nutrition.proteinInRange).toBe(true);
     expect(result.customerTotal).toBeLessThanOrEqual(700);
+  });
+
+  it("builds a cross-shop basket from the mock markets", () => {
+    const result = solve({ ...demo, mode: "target_first" }, offers);
+    expect(new Set(result.items.map((item) => item.shop)).size).toBeGreaterThanOrEqual(2);
+    expect(result.shop).toContain(" + ");
+  });
+
+  it("has five meat vendors and five vegetable vendors at Muang Mai", () => {
+    const marketOffers = offers.filter(
+      (offer) => offer.orderable && offer.shop === "ตลาดเมืองใหม่ (จำลอง)",
+    );
+    const vendors = [...new Set(marketOffers.map((offer) => offer.vendor))];
+    expect(vendors).toHaveLength(10);
+    expect(vendors.filter((vendor) => vendor.startsWith("แผงเนื้อ"))).toHaveLength(5);
+    expect(vendors.filter((vendor) => vendor.startsWith("แผงผัก"))).toHaveLength(5);
+    expect(marketOffers.every((offer) => offer.vendor !== "")).toBe(true);
+  });
+
+  it("flags every orderable offer as mock", () => {
+    const orderable = offers.filter((offer) => offer.orderable);
+    expect(orderable.length).toBeGreaterThan(0);
+    expect(orderable.every((offer) => offer.mock)).toBe(true);
+    expect(
+      orderable.every((offer) => offer.priceBasis === "mock_generated"),
+    ).toBe(true);
+  });
+
+  it("keeps a loose item in its small purchase step, not a bulk pack", () => {
+    const result = solve({ ...demo, mode: "budget_first" }, offers);
+    for (const item of result.items.filter(
+      (line) => line.itemId === "pork_loin" || line.itemId === "morning_glory",
+    )) {
+      expect(item.packG).toBeLessThanOrEqual(500);
+      expect(item.surplusG).toBeLessThan(item.packs * item.packG);
+    }
   });
 });

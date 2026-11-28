@@ -9,6 +9,7 @@ export type Mode =
 
 export interface Offer {
   shop: string;
+  vendor: string;
   orderable: boolean;
   itemId: string;
   itemTh: string;
@@ -25,6 +26,8 @@ export interface Offer {
   edibleYieldPct: number;
   allergens: string[];
   pieceG: number | null;
+  mock: boolean;
+  priceBasis: string;
   sourceUrl: string;
   priceDate: string;
   note: string;
@@ -53,6 +56,8 @@ export interface SolveInput {
 }
 
 export interface BasketItem {
+  shop: string;
+  vendor: string;
   itemId: string;
   itemTh: string;
   itemEn: string;

@@ -1,5 +1,7 @@
 # Chiang Mai fresh-food price sources — evidence for “Twist A”
 
+> **Update 2026-11-28:** the team dropped Big C, Makro and Lotus's for mock local markets. Section 5 keeps chain links only as historical pack-size evidence. Current shop prices are mock; see [ADR-0001](../docs/adr/0001-mock-local-markets.md).
+
 **Question:** can the team prove real Chiang Mai data with a collection date?
 **Access date for every URL below:** 2026-11-28.
 **Bottom line:** one official Chiang Mai retail series exists, but it is published as a dated **image**, and the latest item found is **28 Aug 2026**. It cannot prove *today’s* prices. Use it as a dated baseline and collect live prices in a market on 28–29 Nov 2026.

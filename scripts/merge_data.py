@@ -1,37 +1,10 @@
 #!/usr/bin/env python3
-"""Merge PCO market reference, retail offers, and nutrition into one offers.csv."""
+"""Merge mock local-market offers, PCO market references, and nutrition."""
 import csv
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
-
-RETAIL_MAP = {
-    "ข้าวสารหอมมะลิ": "jasmine_rice", "ข้าวกล้อง": "brown_rice",
-    "ไข่ไก่เบอร์ 3": "egg", "อกไก่": "chicken_breast",
-    "สันในหมู": "pork_tenderloin", "สันนอกหมู": "pork_loin",
-    "สามชั้นหมู": "pork_belly", "เต้าหู้แข็ง": "firm_tofu",
-    "ถั่วเขียว": "mung_bean", "ปลาทู": "mackerel",
-    "ผักบุ้งจีน": "morning_glory", "กะหล่ำปลี": "cabbage",
-    "แตงกวา": "cucumber", "มะเขือเทศ": "tomato", "แครอท": "carrot",
-    "หอมหัวใหญ่": "onion", "กระเทียม": "garlic",
-    "พริกขี้หนู": "bird_chili", "มะนาว": "lime", "ผักชี": "coriander",
-    "ต้นหอม": "spring_onion", "บร็อคโคลี่": "broccoli",
-    "เห็ดนางฟ้า": "oyster_mushroom", "ฟักทอง": "pumpkin",
-    "น้ำมันพืช": "cooking_oil", "ถั่วลิสง": "peanut",
-    "น้ำปลา": "fish_sauce", "ซีอิ๊วขาว": "soy_sauce",
-    "น้ำตาลทราย": "sugar", "เกลือ": "salt",
-}
-
-NUTRITION_MAP = {
-    "ไข่ไก่": "egg", "ไก่สดทั้งตัว": "whole_chicken",
-    "ปีกไก่": "chicken_wing", "น่องไก่ติดสะโพก": "chicken_leg_quarter",
-    "ไข่เป็ด": "duck_egg", "เนื้อสะโพกหมู": "pork_leg",
-    "ซี่โครงหมู": "pork_ribs", "ผักกาดขาว": "napa_cabbage",
-    "ผักคะน้า": "chinese_broccoli", "เห็ดฟาง": "straw_mushroom",
-    "ถั่วฝักยาว": "long_bean", "มะเขือเจ้าพระยา": "thai_eggplant",
-    "หัวหอมแดง": "shallot",
-}
 
 PCO_MAP = {
     "เนื้อสุกรสันนอก": "pork_loin", "เนื้อสุกรสันใน": "pork_tenderloin",
@@ -55,12 +28,13 @@ PCO_MAP = {
 
 PIECE_G = {"egg": 50, "duck_egg": 62.5, "lime": 45}
 FIELDS = [
-    "shop", "orderable", "item_id", "item_th", "item_en", "category",
+    "shop", "vendor", "orderable", "item_id", "item_th", "item_en", "category",
     "sold_as", "pack_g", "pack_count", "pack_price_thb",
     "price_min_thb", "price_max_thb",
     "price_per_100g_as_sold", "price_per_100g_edible",
     "energy_kcal_per_100g", "protein_g_per_100g", "edible_yield_pct",
-    "allergens", "piece_g", "source_url", "price_date", "note",
+    "allergens", "piece_g", "mock", "price_basis", "source_url",
+    "price_date", "note",
 ]
 
 
@@ -73,33 +47,30 @@ def num(value):
 
 def main():
     nutrition = list(csv.DictReader((DATA / "nutrition.csv").open()))
-    n_by_id = {}
-    for row in nutrition:
-        name = row["item_th"]
-        item_id = RETAIL_MAP.get(name) or NUTRITION_MAP.get(name)
-        if item_id:
-            n_by_id[item_id] = row
+    n_by_th = {row["item_th"]: row for row in nutrition}
+    local_offers = list(csv.DictReader((DATA / "local-market-offers.csv").open()))
+    id_to_th = {row["item_id"]: row["item_th"] for row in local_offers}
+    n_by_id = {
+        item_id: n_by_th[item_th]
+        for item_id, item_th in id_to_th.items()
+        if item_th in n_by_th
+    }
 
     out = []
 
-    for row in csv.DictReader((DATA / "retail-offers.csv").open()):
-        item_id = RETAIL_MAP.get(row["item_th"])
-        n = n_by_id.get(item_id)
+    for row in local_offers:
+        item_id = row["item_id"]
+        n = n_by_th.get(row["item_th"])
         price = num(row["pack_price_thb"])
         pack_g = num(row["pack_g"])
-        if not item_id or not n or price is None or not pack_g:
-            continue
-        if item_id == "mackerel" and "steamed" in row["note"].lower():
-            continue  # cooked, not comparable with raw fish
-        note = row["note"]
-        sold_as = "loose" if ("sold by weight" in note.lower()
-                              or "1 kg basis" in note.lower()) else "pack"
+        if not n or price is None or not pack_g:
+            raise SystemExit(f"bad local offer: {row}")
         as_sold = price / pack_g * 100
         yield_pct = num(n["edible_yield_pct"]) or 100
         out.append({
-            "shop": row["shop"], "orderable": "true", "item_id": item_id,
+            "shop": row["shop"], "vendor": row["vendor"], "orderable": "true", "item_id": item_id,
             "item_th": n["item_th"], "item_en": n["item_en"],
-            "category": n["category"], "sold_as": sold_as,
+            "category": n["category"], "sold_as": row["sold_as"],
             "pack_g": f"{pack_g:.0f}", "pack_count": row["pack_count"] or "1",
             "pack_price_thb": f"{price:.2f}",
             "price_min_thb": f"{price:.2f}",
@@ -111,8 +82,9 @@ def main():
             "edible_yield_pct": f"{yield_pct:.0f}",
             "allergens": n["allergens"],
             "piece_g": str(PIECE_G.get(item_id, "")),
+            "mock": row["mock"], "price_basis": row["price_basis"],
             "source_url": row["source_url"], "price_date": row["price_date"],
-            "note": note,
+            "note": row["note"],
         })
 
     for row in csv.DictReader((DATA / "pco-2026-08-28.csv").open()):
@@ -128,7 +100,7 @@ def main():
         as_sold = mid / pack_g * 100
         yield_pct = num(n["edible_yield_pct"]) or 100
         out.append({
-            "shop": "ตลาด (ราคาอ้างอิง)", "orderable": "false",
+            "shop": "ตลาด (ราคาอ้างอิง)", "vendor": "", "orderable": "false",
             "item_id": item_id, "item_th": n["item_th"],
             "item_en": n["item_en"], "category": n["category"],
             "sold_as": "loose", "pack_g": f"{pack_g:.0f}", "pack_count": "1",
@@ -142,13 +114,14 @@ def main():
             "edible_yield_pct": f"{yield_pct:.0f}",
             "allergens": n["allergens"],
             "piece_g": str(PIECE_G.get(item_id, "")),
+            "mock": "false", "price_basis": "reference",
             "source_url": row["source_url"], "price_date": row["price_date"],
             "note": "market reference, not an orderable shop; " + row["note"],
         })
 
-    out.sort(key=lambda r: (r["orderable"] != "true", r["shop"], r["category"], r["item_id"]))
+    out.sort(key=lambda r: (r["orderable"] != "true", r["shop"], r["vendor"], r["category"], r["item_id"]))
     with (DATA / "offers.csv").open("w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=FIELDS)
+        writer = csv.DictWriter(f, fieldnames=FIELDS, lineterminator="\n")
         writer.writeheader()
         writer.writerows(out)
 
