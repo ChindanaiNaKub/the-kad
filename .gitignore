@@ -8,3 +8,11 @@ dist/
 *.log
 .vscode/
 .idea/
+
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+src/lib/data/offers.generated.json
+
+.kaad/

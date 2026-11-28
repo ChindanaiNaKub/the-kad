@@ -18,7 +18,7 @@ blocked-by: []
 - Success bar: เอาแชมป์ track. จุดต่าง = benchmark ราคาจริงที่มีวันที่ + ราคาร้านจำลอง + ออเดอร์ถึงร้านในแอป.
 - Track: **Smart Business**.
 - Twist: **A** only. ไม่เคลม B หรือ C.
-- Name: **เดอะกาด (The Kad)**.
+- ชื่อที่ใช้ตอนตัดสินใจครั้งแรกคือ **เดอะกาด (The Kad)** ชื่อแพลตฟอร์มปัจจุบันคือ **Kaad** ตาม [แนวทาง UI](../../docs/frontend.md)
 
 ## Business framing (Smart Business)
 

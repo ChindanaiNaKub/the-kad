@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Noto Sans Thai", "Leelawadee UI", "Tahoma", system-ui, sans-serif;
+  --color-ink: #23342b;
+  --color-muted: #5b6257;
+  --color-forest: #205441;
+  --color-pine: #163d2f;
+  --color-leaf: #e7f0e5;
+  --color-canvas: #f9f4eb;
+  --color-line: #e9ded0;
+  --color-sand: #f0e3d1;
+  --color-tomato: #a83130;
+  --color-tomato-soft: #fbece8;
+}
+
+@layer base {
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+
+  button:not(:disabled), summary, label:has(input[type="checkbox"]), label:has(input[type="radio"]) {
+    @apply cursor-pointer;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-4 outline-forest;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply min-w-0 rounded-2xl border border-line bg-white p-4 shadow-[0_3px_10px_#3d261e07] sm:p-6;
+  }
+
+  .field {
+    @apply min-h-11 w-full min-w-0 rounded-xl border border-line bg-white px-3 py-2 text-base font-medium text-ink;
+  }
+
+  .button-primary {
+    @apply inline-flex min-h-11 items-center justify-center rounded-xl bg-forest px-4 py-2.5 text-center font-semibold text-white hover:bg-pine disabled:opacity-50;
+  }
+
+  .button-secondary {
+    @apply inline-flex min-h-11 items-center justify-center rounded-xl border border-line bg-white px-4 py-2.5 text-center font-semibold text-forest hover:bg-leaf;
+  }
+
+  .market-hero {
+    @apply relative isolate overflow-hidden rounded-3xl bg-pine;
+  }
+
+  .market-hero--basket {
+    background-color: #174534;
+    background-image: linear-gradient(90deg, #174534 4%, #174534 26%, #17453400 76%), url("/market-basket.webp");
+    background-position: center, right center;
+    background-repeat: no-repeat;
+    background-size: cover, 72% auto;
+  }
+
+  @media (width < 48rem) {
+    .market-hero--basket {
+      background-image: linear-gradient(90deg, #174534 22%, #174534e8 50%, #17453430 100%), url("/market-basket.webp");
+      background-size: cover, auto 125%;
+    }
+  }
+
+  .checkout-button {
+    @apply inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-tomato px-4 py-2.5 text-center font-bold text-white hover:bg-[#892826] disabled:bg-canvas disabled:text-muted;
+  }
+
+  .disclosure {
+    @apply min-h-11 list-none rounded-xl text-sm font-semibold text-pine;
+  }
+
+  .disclosure::-webkit-details-marker { display: none; }
+
+  .disclosure::after {
+    content: "";
+    width: .45rem;
+    height: .45rem;
+    flex: 0 0 auto;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    margin-right: .2rem;
+    margin-top: -.2rem;
+  }
+
+  details[open] > .disclosure::after {
+    transform: rotate(225deg);
+    margin-top: .2rem;
+  }
+
+  .plain-dialog {
+    @apply fixed inset-0 m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_2rem)] max-w-xl overflow-y-auto rounded-3xl border border-line bg-white p-5 text-ink shadow-2xl sm:p-7;
+  }
+
+  .plain-dialog::backdrop {
+    background: #163d2f99;
+  }
+
+  /* Native meters use custom styling without page-dependent CSS declarations. */
+  meter {
+    @apply block h-3 w-full;
+  }
+
+  meter::-webkit-meter-bar { background: #e4ece3; border: 0; }
+  meter::-webkit-meter-optimum-value { background: #40865d; }
+  meter::-webkit-meter-suboptimum-value, meter::-webkit-meter-even-less-good-value { background: #ae3732; }
+  meter::-moz-meter-bar { background: #40865d; border-radius: 999px; }
+}
