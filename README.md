@@ -25,6 +25,12 @@
 - ✅ สคริปต์ merge ข้อมูล: [`scripts/merge_data.py`](scripts/merge_data.py)
 - ⬜ แอป (solver, UI ลูกค้า, shop inbox, pitch) — เริ่มที่ T09
 
+## แนวทางพัฒนา
+
+แอปใช้ **Next.js + TypeScript + Tailwind CSS** เป็นหลัก และ **ห้ามเขียน inline CSS** ใช้ skills ได้ตามความจำเป็น ปัจจุบันยังไม่ได้ scaffold แอป
+
+อ่านกฎใน [`AGENTS.md`](AGENTS.md) และ [`CLAUDE.md`](CLAUDE.md); เอกสารเฉพาะทางและผลวิเคราะห์ source อยู่ที่ [`docs/README.md`](docs/README.md)
+
 ## โครงสร้าง
 
 ```
@@ -34,6 +40,7 @@ data/
   retail-offers.csv  ราคา Big C / Makro 60 แถว
   nutrition.csv      พลังงาน/โปรตีน/edible yield 42 รายการ
   offers.csv         ข้อมูลรวมที่แอปใช้
+docs/                architecture, UI, data, solver, pricing, orders, testing และ source audit
 research/            แหล่งข้อมูลและข้อจำกัด
 scripts/             merge_data.py (Python 3, stdlib only)
 wayfinder/           แผนที่ + tickets
@@ -48,7 +55,7 @@ GLOSSARY.md          คำศัพท์ของโดเมน
 | Big C Online | 28 พ.ย. 2569 | ราคาร้านที่สั่งได้ |
 | Makro | 28 พ.ย. 2569 | ราคาร้านที่สั่งได้ |
 | INMU Thai Food Composition Database v3 | ส.ค. 2568 | พลังงาน/โปรตีน/edible yield |
-| USDA FoodData Central | 28 พ.ย. 2569 | 3 รายการที่ INMU ไม่มี |
+| USDA FoodData Central | 28 พ.ย. 2569 | 5 รายการที่ INMU ไม่มี |
 
 สร้าง `offers.csv` ใหม่:
 

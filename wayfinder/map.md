@@ -16,10 +16,12 @@
 - ห้ามพูด "ปลอดภัยสำหรับผู้แพ้". เป้าโภชนาการ = พลังงาน + โปรตีน เป็นช่วง. ไม่ให้คำแนะนำทางการแพทย์.
 - Track: **Smart Business**. ร้านขายของสดเป็นผู้ใช้ธุรกิจ; ครัวเรือนเป็นแหล่งดีมานด์. เดโมเริ่มที่ร้านและจบที่ใบเตรียมของ.
 - รายได้: **ลูกค้าจ่าย 5% ของค่าสินค้า** (เช่น ฿200 → ฿210), ไม่มีเพดาน. ร้านได้รับราคาฐาน; แพลตฟอร์มเก็บค่าบริการ. แสดงราคารวมทุกจุด.
-- Stack: static SPA + 2 routes (ลูกค้า/ร้าน), shared state ด้วย localStorage, solver deterministic, ไม่มี backend.
+- Stack (อัปเดตตามผู้ใช้ 28 พ.ย. 2026): **Next.js App Router + TypeScript + Tailwind CSS**, 2 routes (ครัวเรือน/ร้าน), shared state ด้วย localStorage, solver deterministic, ไม่มี backend. **ห้าม inline CSS**; ใช้ skills ได้ตามความจำเป็น. รายละเอียดอยู่ใน [`../docs/architecture.md`](../docs/architecture.md).
 - Tracker: local markdown. Ticket files อยู่ใน `wayfinder/tickets/`. `blocked-by` ใน frontmatter. Frontier = ticket ที่ `status: open` และ blockers ปิดหมด.
 
 ## Decisions so far
+
+- [Development instructions and source audit](../docs/README.md): เพิ่ม AGENTS.md/CLAUDE.md และเอกสารแยกหัวข้อ; stack หลัก Next.js + Tailwind ตามผู้ใช้. เป็นงานเอกสาร ไม่ได้ปิด T09–T13.
 
 - [T01 — Destination, track, twist, name](tickets/T01-destination-track-twist-name.md): เดโม + สไลด์ + Safety Slide; Smart Business; Twist A; ชื่อ เดอะกาด.
 - [T02 — Demo job, nutrition model, five modes](tickets/T02-demo-job-nutrition-modes.md): ฿700/7 วัน/2 คน/ไม่กินถั่ว; พลังงาน + โปรตีนเป็นช่วง; 5 โหมดบน engine เดียว.
