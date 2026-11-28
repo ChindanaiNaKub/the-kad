@@ -32,8 +32,12 @@ def parse_offer(row):
         raise ValueError("unknown category or sale unit")
     if row["orderable"] not in {"true", "false"} or not all(row[k] for k in ("shop", "item_id", "item_th")):
         raise ValueError("invalid offer identity")
-    source = urlsplit(row["source_url"])
-    if source.scheme != "https" or not source.hostname:
+    source_url = row["source_url"]
+    source = urlsplit(source_url)
+    mock = row.get("mock") == "true" and row["price_basis"] == "mock_generated"
+    has_source = source.scheme == "https" and source.hostname
+    documented_mock = mock and not source_url and row["note"].strip()
+    if not (has_source or documented_mock):
         raise ValueError("invalid source URL")
     date.fromisoformat(row["price_date"])
     minimum, maximum = satang(row, "price_min_thb"), satang(row, "price_max_thb")
@@ -41,7 +45,7 @@ def parse_offer(row):
     if not minimum <= price <= maximum:
         raise ValueError("invalid price range")
     return {
-        "shop": row["shop"], "orderable": row["orderable"] == "true",
+        "shop": row["shop"], "vendor": row.get("vendor", ""), "orderable": row["orderable"] == "true",
         "id": row["item_id"], "name": row["item_th"], "category": row["category"],
         "soldAs": row["sold_as"], "packGrams": number(row, "pack_g", minimum=1, integer=True),
         "packCount": number(row, "pack_count", minimum=1, integer=True), "packPrice": price,
@@ -61,9 +65,9 @@ def main():
         for index, row in enumerate(csv.DictReader(file), start=2):
             try:
                 offer = parse_offer(row)
-                identity = (offer["shop"], offer["id"])
+                identity = (offer["shop"], offer["vendor"], offer["id"])
                 if identity in identities:
-                    raise ValueError("duplicate shop and ingredient")
+                    raise ValueError("duplicate shop, vendor, and ingredient")
             except (ValueError, ArithmeticError, KeyError) as error:
                 raise SystemExit(f"offers.csv:{index}: {error}") from error
             identities.add(identity)
