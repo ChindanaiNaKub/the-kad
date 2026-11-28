@@ -32,6 +32,18 @@ export function db() {
     );
     CREATE INDEX IF NOT EXISTS orders_customer ON orders(customer_id, created_at);
     CREATE INDEX IF NOT EXISTS orders_seller ON orders(seller_id, created_at);
+    CREATE TABLE IF NOT EXISTS offers (
+      shop TEXT NOT NULL, vendor TEXT NOT NULL, id TEXT NOT NULL,
+      name TEXT NOT NULL, nameEn TEXT NOT NULL, category TEXT NOT NULL,
+      orderable INTEGER NOT NULL CHECK (orderable IN (0, 1)),
+      mock INTEGER NOT NULL CHECK (mock IN (0, 1)),
+      soldAs TEXT NOT NULL, packGrams INTEGER NOT NULL, packCount INTEGER NOT NULL, pieceGrams REAL,
+      packPrice INTEGER NOT NULL, minPrice INTEGER NOT NULL, maxPrice INTEGER NOT NULL,
+      asSoldUnitPrice INTEGER NOT NULL, unitPrice INTEGER NOT NULL,
+      energy REAL NOT NULL, protein REAL NOT NULL, yieldRatio REAL NOT NULL, allergens TEXT NOT NULL,
+      source TEXT NOT NULL, date TEXT NOT NULL, priceBasis TEXT NOT NULL, note TEXT NOT NULL,
+      PRIMARY KEY (shop, vendor, id)
+    );
   `);
   connection = database;
   return database;

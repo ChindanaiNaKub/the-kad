@@ -1,15 +1,31 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { offers } from '../src/lib/data/offers.ts';
 import { planPurchase } from '../src/lib/domain/business.ts';
 import { DEFAULT_INPUT } from '../src/lib/domain/model.ts';
 import { solve } from '../src/lib/domain/solver.ts';
 import { accountForToken, authenticate, createAccount, createSession, revokeSession } from '../src/lib/server/accounts.ts';
+import { listCatalogs, listOffers, replaceOffers } from '../src/lib/server/offers.ts';
 import { acceptPurchase, listOrders, listSellers, placePurchase } from '../src/lib/server/purchases.ts';
 
 process.env.KAAD_DB_PATH = ':memory:';
 const password = 'valid test password';
+const snapshot = readFileSync(new URL('../src/lib/data/offers.generated.json', import.meta.url), 'utf8');
+
+test('imports market offers once per stall and keeps reference prices separate', () => {
+  assert.equal(replaceOffers(snapshot), 108);
+  assert.equal(replaceOffers(snapshot), 108);
+  const offers = listOffers();
+  assert.equal(offers.length, 108);
+  assert.equal(offers.filter((offer) => offer.mock && offer.orderable && !offer.source).length, 83);
+  assert.equal(offers.filter((offer) => !offer.mock && !offer.orderable && offer.source.startsWith('https://')).length, 25);
+  const chicken = offers.filter((offer) => offer.shop === 'ตลาดเมืองใหม่ (จำลอง)' && offer.id === 'chicken_breast');
+  assert.equal(new Set(chicken.map((offer) => offer.vendor)).size, 2);
+  const [first] = JSON.parse(snapshot);
+  assert.throws(() => replaceOffers(JSON.stringify([first, first])), /UNIQUE constraint failed/);
+  assert.deepEqual(listOffers(), offers);
+});
 
 test('registers a General Customer, verifies credentials, and revokes the session', async () => {
   const customer = await createAccount('USER@example.test', password, 'General', 'general_customer');
@@ -25,15 +41,20 @@ test('registers a General Customer, verifies credentials, and revokes the sessio
 });
 
 test('mixes catalog suppliers for Business Customer and isolates buy and sell order access', async () => {
+  replaceOffers(snapshot);
+  const offers = listOffers();
   const buyer = await createAccount('buyer@example.test', password, 'Cafe', 'business_customer');
-  const seller1 = await createAccount('first@example.test', password, 'First', 'seller', 'Big C Online');
-  const seller2 = await createAccount('second@example.test', password, 'Second', 'seller', 'Makro');
+  const [catalog1, catalog2, catalog3] = listCatalogs();
+  const seller1 = await createAccount('first@example.test', password, 'First', 'seller', catalog1);
+  const seller2 = await createAccount('second@example.test', password, 'Second', 'seller', catalog2);
+  const seller3 = await createAccount('third@example.test', password, 'Third', 'seller', catalog3);
+  assert.equal(await createAccount('invalid@example.test', password, 'Invalid', 'seller', 'ตลาด (ราคาอ้างอิง)'), null);
   const general = await authenticate('user@example.test', password);
-  assert.ok(buyer && seller1 && seller2 && general);
+  assert.ok(buyer && seller1 && seller2 && seller3 && general);
   const input = { mode: 'diverse', budget: 1_000_000, servings: 2,
-    gramsPerServing: { jasmine_rice: 100, chicken_breast: 100 }, fulfillment: { kind: 'pickup' } } as const;
+    gramsPerServing: { jasmine_rice: 100, chicken_breast: 100, garlic: 10 }, fulfillment: { kind: 'pickup' } } as const;
   const result = planPurchase(offers, listSellers(), input);
-  assert.equal(result.groups?.length, 2);
+  assert.equal(result.groups?.length, 3);
   assert.equal(planPurchase(offers, listSellers(), { ...input, mode: 'fewer' }).groups?.length, 1);
   assert.ok((planPurchase(offers, listSellers(), { ...input, mode: 'value' }).cost ?? Infinity) <= result.cost!);
   const order = { id: randomUUID(), input, quote: result.cost, sellerIds: result.groups?.map((group) => group.seller.id) };
@@ -41,7 +62,7 @@ test('mixes catalog suppliers for Business Customer and isolates buy and sell or
   assert.ok(placePurchase(buyer, { ...order, quote: 1 }));
   assert.equal(placePurchase(buyer, order), null);
   assert.equal(placePurchase(buyer, order), null);
-  assert.equal(listOrders(buyer).length, 2);
+  assert.equal(listOrders(buyer).length, 3);
   assert.equal(listOrders(general).length, 0);
   const [first] = listOrders(seller1);
   const [second] = listOrders(seller2);
@@ -57,5 +78,5 @@ test('mixes catalog suppliers for Business Customer and isolates buy and sell or
   assert.ok(seller);
   assert.equal(placePurchase(general, { id: randomUUID(), input: DEFAULT_INPUT, quote: basket.totals.total, sellerId: seller.id }), null);
   assert.equal(listOrders(general).length, 1);
-  assert.equal(listOrders(buyer).length, 2);
+  assert.equal(listOrders(buyer).length, 3);
 });

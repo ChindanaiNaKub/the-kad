@@ -7,7 +7,9 @@ import { lineTotals, priceBasket, priceLine } from '../src/lib/domain/pricing.ts
 import { solve } from '../src/lib/domain/solver.ts';
 
 const offers = JSON.parse(readFileSync(new URL('../src/lib/data/offers.generated.json', import.meta.url), 'utf8')) as Offer[];
-const findOffer = (id: string, shop = 'Big C Online') => {
+const tonPayom = 'กาดต้นพยอม (จำลอง)';
+const muangMai = 'ตลาดเมืองใหม่ (จำลอง)';
+const findOffer = (id: string, shop = tonPayom) => {
   const match = offers.find((row) => row.id === id && row.shop === shop);
   assert.ok(match, `Missing fixture ${id} at ${shop}`);
   return match;
@@ -23,15 +25,15 @@ test('service is rounded half-up in satang and charged on goods only', () => {
   assert.equal(lineTotals(lines, totals).reduce((sum, value) => sum + value, 0), totals.goods + totals.service);
 });
 
-test('egg pack uses edible yield and charges for one full pack, not the number of eggs', () => {
-  const line = priceLine(findOffer('egg'), 880);
-  assert.equal(line.neededGrams, 1000);
-  assert.equal(line.purchasedGrams, 1500);
-  assert.equal(line.packs, 1);
-  assert.equal(line.offer.packCount, 30);
-  assert.equal(line.surplusGrams, 500);
-  assert.equal(line.goods, 14_400);
-  assert.equal(line.protein, 8.8 * line.offer.protein);
+test('egg pricing uses edible yield and charges by pack count instead of egg count', () => {
+  const line = priceLine(findOffer('egg'), 660);
+  assert.equal(line.neededGrams, 750);
+  assert.equal(line.purchasedGrams, 1000);
+  assert.equal(line.packs, 2);
+  assert.equal(line.offer.packCount, 10);
+  assert.equal(line.surplusGrams, 250);
+  assert.equal(line.goods, 10_000);
+  assert.equal(line.protein, 6.6 * line.offer.protein);
 });
 
 test('loose offer prorates the actual weight and has no pack surplus', () => {
@@ -39,7 +41,7 @@ test('loose offer prorates the actual weight and has no pack surplus', () => {
   assert.equal(line.purchasedGrams, 100);
   assert.equal(line.packs, null);
   assert.equal(line.surplusGrams, 0);
-  assert.equal(line.goods, 190);
+  assert.equal(line.goods, 350);
 });
 
 test('budget mode is deterministic and excludes bean derivatives and market rows', () => {
@@ -90,11 +92,11 @@ test('variety mode respects minimum variety and maximum share', () => {
 });
 
 test('manual mode compares the same edible quantities and marks shops missing ingredients', () => {
-  const manual = { jasmine_rice: 900, egg: 300, mackerel: 300, carrot: 250, cabbage: 200 };
+  const manual = { chicken_breast: 300, mackerel: 300, carrot: 250, cabbage: 200 };
   const result = plan({ mode: 'manual', manual });
-  assert.equal(result.comparisons.find((row) => row.shop === 'Big C Online')?.basket, undefined);
-  assert.deepEqual(result.comparisons.find((row) => row.shop === 'Big C Online')?.missing, [findOffer('mackerel', 'Makro').name]);
-  assert.equal(result.basket?.shop, 'Makro');
+  assert.equal(result.comparisons.find((row) => row.shop === muangMai)?.basket, undefined);
+  assert.deepEqual(result.comparisons.find((row) => row.shop === muangMai)?.missing, [findOffer('mackerel').name]);
+  assert.equal(result.basket?.shop, tonPayom);
   assert.deepEqual(Object.fromEntries(result.basket!.lines.map((line) => [line.offer.id, line.edibleGrams])), manual);
   const oversized = plan({ mode: 'manual', manual: { ...manual, jasmine_rice: 200_000 } });
   assert.equal(oversized.status, 'infeasible');

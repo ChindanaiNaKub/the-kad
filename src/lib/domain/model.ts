@@ -26,6 +26,8 @@ export type Exclusion = typeof EXCLUSIONS[number]['id'];
 
 export type Offer = {
   shop: string;
+  vendor?: string;
+  mock?: boolean;
   orderable: boolean;
   id: string;
   name: string;

@@ -1,10 +1,9 @@
-import { deliveryFee, priceBasket, priceLine } from './pricing.ts';
+import { cheapestLine, deliveryFee, priceBasket } from './pricing.ts';
 import type { BasketLine, Fulfillment, Offer, Totals } from './model.ts';
 
 export const BUSINESS_MODES = [
   ['value', 'คุ้มค่า'], ['fewer', 'ซัพพลายเออร์น้อยราย'], ['diverse', 'ซัพพลายเออร์หลากหลาย'],
 ] as const;
-export const CATALOGS = ['Big C Online', 'Makro'] as const;
 export type SellerOption = { id: string; name: string; catalog: string };
 export type BusinessInput = {
   budget: number;
@@ -24,15 +23,14 @@ type PurchasePlan = { groups: SupplyGroup[]; cost: number; error?: never } | { e
 
 export function planPurchase(offers: Offer[], sellers: SellerOption[], input: BusinessInput): PurchasePlan {
   // One representative per price catalog. Accounts sharing a catalog use the same demo prices.
-  const representatives = CATALOGS.flatMap((catalog) => {
-    const seller = sellers.find((entry) => entry.catalog === catalog);
-    return seller ? [seller] : [];
-  });
+  const catalogs = [...new Set(offers.filter((offer) => offer.orderable).map((offer) => offer.shop))].sort();
+  const representatives = catalogs.map((catalog) => sellers.find((seller) => seller.catalog === catalog))
+    .filter((seller) => seller !== undefined);
   const requests = Object.entries(input.gramsPerServing);
   if (!requests.length) return { error: 'เพิ่มวัตถุดิบและปริมาณต่อมื้อ' };
   const choices = requests.map(([id, grams]) => representatives.flatMap((seller) => {
-    const offer = offers.find((row) => row.orderable && row.shop === seller.catalog && row.id === id);
-    return offer ? [{ seller, line: priceLine(offer, grams * input.servings) }] : [];
+    const line = cheapestLine(offers.filter((row) => row.orderable && row.shop === seller.catalog && row.id === id), grams * input.servings);
+    return line ? [{ seller, line }] : [];
   }));
   if (choices.some((row) => !row.length)) {
     const missing = requests.filter((_, index) => !choices[index].length)
@@ -56,27 +54,41 @@ export function planPurchase(offers: Offer[], sellers: SellerOption[], input: Bu
     if (!best || priority < 0 || (priority === 0 && cost < best.cost)) best = { groups, cost };
   }
 
-  for (const seller of representatives) {
-    const selection = choices.map((row) => row.find((choice) => choice.seller.id === seller.id));
-    if (selection.every((choice): choice is Choice => choice !== undefined)) consider(selection);
-  }
-  if (representatives.length === 2) {
-    const cheapest = choices.map((row) => row.reduce((left, right) => left.line.goods <= right.line.goods ? left : right));
-    // Force both suppliers to have an item and price the remaining lines at their cheapest available supplier.
-    for (const [firstIndex, row] of choices.entries()) {
-      const first = row.find((choice) => choice.seller.id === representatives[0].id);
-      if (!first) continue;
-      for (const [secondIndex, other] of choices.entries()) {
-        if (firstIndex === secondIndex) continue;
-        const second = other.find((choice) => choice.seller.id === representatives[1].id);
-        if (!second) continue;
-        const selection = [...cheapest];
-        selection[firstIndex] = first;
-        selection[secondIndex] = second;
-        consider(selection);
+  function considerCatalogs(suppliers: SellerOption[]) {
+    const ids = new Set(suppliers.map((seller) => seller.id));
+    const available = choices.map((row) => row.filter((choice) => ids.has(choice.seller.id)));
+    if (available.some((row) => !row.length)) return;
+    const selection = available.map((row) => row.reduce((left, right) => left.line.goods <= right.line.goods ? left : right));
+    const used = new Set(selection.map((choice) => choice.seller.id));
+    if (used.size === suppliers.length) return consider(selection);
+
+    // Reserve a different ingredient for each supplier and keep the remaining lines at their cheapest supplier.
+    const reserved = new Set<number>();
+    function assign(index: number) {
+      const supplier = suppliers[index];
+      if (!supplier) return consider(selection);
+      for (const [lineIndex, row] of available.entries()) {
+        if (reserved.has(lineIndex)) continue;
+        const choice = row.find((candidate) => candidate.seller.id === supplier.id);
+        if (!choice) continue;
+        const current = selection[lineIndex];
+        reserved.add(lineIndex);
+        selection[lineIndex] = choice;
+        assign(index + 1);
+        selection[lineIndex] = current;
+        reserved.delete(lineIndex);
       }
     }
+    assign(0);
   }
+
+  function searchCatalogs(start: number, suppliers: SellerOption[]) {
+    if (suppliers.length) considerCatalogs(suppliers);
+    for (let index = start; index < representatives.length && suppliers.length < requests.length; index++) {
+      searchCatalogs(index + 1, [...suppliers, representatives[index]]);
+    }
+  }
+  searchCatalogs(0, []);
 
   return best ?? { error: Number.isFinite(minimumCost) ? 'งบไม่พอเมื่อรวมค่าแพ็ก ค่าบริการ และค่าส่งต่อร้าน' : 'ยังจัดวัตถุดิบตามรายการไม่ได้' };
 }

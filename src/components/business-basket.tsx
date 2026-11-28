@@ -2,18 +2,16 @@
 
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { offers } from '../lib/data/offers';
 import { BUSINESS_MODES, planPurchase } from '../lib/domain/business';
 import type { BusinessInput, SellerOption } from '../lib/domain/business';
-import type { Fulfillment } from '../lib/domain/model';
+import type { Fulfillment, Offer } from '../lib/domain/model';
 import { changeOrder, newOrderId, useOrders } from '../lib/storage/use-orders';
 import { date, money, number } from './format';
 import { TotalsBreakdown } from './totals';
 
-const ingredients = [...new Map(offers.filter((offer) => offer.orderable).map((offer) => [offer.id, offer])).values()]
-  .sort((a, b) => a.name.localeCompare(b.name, 'th'));
-
-export function BusinessBasket({ sellers, accountId }: { sellers: SellerOption[]; accountId: string }) {
+export function BusinessBasket({ sellers, accountId, offers }: { sellers: SellerOption[]; accountId: string; offers: Offer[] }) {
+  const ingredients = [...new Map(offers.filter((offer) => offer.orderable).map((offer) => [offer.id, offer])).values()]
+    .sort((a, b) => a.name.localeCompare(b.name, 'th'));
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [plan, setPlan] = useState<{ input: BusinessInput; id: string }>();
   const [mode, setMode] = useState<BusinessInput['mode']>('value');
@@ -121,7 +119,9 @@ export function BusinessBasket({ sellers, accountId }: { sellers: SellerOption[]
                   {group.lines.map((line) => <li className="py-2 text-sm" key={line.offer.id}>
                     <span className="font-semibold">{line.offer.name}</span> · {number(line.purchasedGrams)} ก.
                     {line.packs !== null && ` · ${line.packs} แพ็ก`}
-                    <a href={line.offer.source} target="_blank" rel="noreferrer" className="ml-2 text-forest underline">{date(line.offer.date)} · แหล่งราคา</a>
+                    {line.offer.mock
+                      ? <span className="ml-2">ราคาจำลอง · {date(line.offer.date)}{line.offer.vendor && ` · ${line.offer.vendor}`}</span>
+                      : <a href={line.offer.source} target="_blank" rel="noreferrer" className="ml-2 text-forest underline">{date(line.offer.date)} · แหล่งราคา</a>}
                   </li>)}
                 </ul>
                 <TotalsBreakdown totals={group.totals} buyerLabel="ยอดจัดซื้อ" />

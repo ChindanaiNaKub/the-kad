@@ -1,4 +1,4 @@
-import { offers } from '../data/offers.ts';
+import { listOffers } from './offers.ts';
 import { BUSINESS_MODES, householdOffers, planPurchase } from '../domain/business.ts';
 import type { BusinessInput, SellerOption, SupplyGroup } from '../domain/business.ts';
 import { EXCLUSIONS, MODES } from '../domain/model.ts';
@@ -8,15 +8,14 @@ import { solve } from '../domain/solver.ts';
 import type { Account } from './accounts.ts';
 import { db } from './db.ts';
 
-const knownIds = new Set(offers.filter((row) => row.orderable).map((row) => row.id));
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 const integer = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
 const member = <T extends string>(value: unknown, options: readonly T[]): value is T =>
   options.some((option) => option === value);
-const validIds = (value: unknown): value is string[] =>
+const validIds = (value: unknown, knownIds: Set<string>): value is string[] =>
   Array.isArray(value) && value.length <= knownIds.size && value.every((id) => typeof id === 'string' && knownIds.has(id));
-const quantities = (value: unknown, max: number): value is Record<string, number> =>
+const quantities = (value: unknown, max: number, knownIds: Set<string>): value is Record<string, number> =>
   object(value) && Object.keys(value).length <= knownIds.size
   && Object.entries(value).every(([id, grams]) => knownIds.has(id) && integer(grams, 1, max));
 
@@ -30,7 +29,11 @@ function fulfillmentOf(value: unknown): Fulfillment | null {
 }
 
 export function listSellers(): SellerOption[] {
-  const sellers = db().prepare("SELECT id, name, catalog FROM users WHERE role = 'seller' ORDER BY rowid").all() as SellerOption[];
+  const sellers = db().prepare(`
+    SELECT id, name, catalog FROM users
+    WHERE role = 'seller' AND EXISTS (SELECT 1 FROM offers WHERE shop = users.catalog AND orderable = 1)
+    ORDER BY users.rowid
+  `).all() as SellerOption[];
   return sellers.map((seller) => ({ ...seller }));
 }
 
@@ -57,13 +60,15 @@ export function placePurchase(account: Account, payload: unknown): string | null
   if (database.prepare('SELECT 1 FROM orders WHERE id = ?').get(requestPrefix + ':0')) return null;
   const fulfillment = fulfillmentOf(input.fulfillment);
   if (!fulfillment || !integer(input.budget, 1, 10_000_000)) return 'ตรวจงบและวิธีรับของ';
+  const offers = listOffers();
+  const knownIds = new Set(offers.filter((row) => row.orderable).map((row) => row.id));
   let groups: SupplyGroup[];
   if (account.role === 'general_customer') {
     if (!member(input.mode, MODES.map((mode) => mode.id))
       || !integer(input.days, 1, 30) || !integer(input.people, 1, 20)
       || !Array.isArray(input.exclusions) || input.exclusions.length > EXCLUSIONS.length
       || !input.exclusions.every((item) => member(item, EXCLUSIONS.map((option) => option.id)))
-      || !validIds(input.omittedIds) || !quantities(input.manual, 300_000)) return 'ข้อมูลตะกร้าไม่ถูกต้อง';
+      || !validIds(input.omittedIds, knownIds) || !quantities(input.manual, 300_000, knownIds)) return 'ข้อมูลตะกร้าไม่ถูกต้อง';
     const plan: PlanInput = {
       mode: input.mode, budget: input.budget, days: input.days, people: input.people, fulfillment,
       exclusions: input.exclusions, omittedIds: input.omittedIds, manual: input.manual,
@@ -78,7 +83,7 @@ export function placePurchase(account: Account, payload: unknown): string | null
     groups = [{ seller, lines: basket.lines, totals: basket.totals }];
   } else {
     if (!integer(input.servings, 1, 500) || !member(input.mode, BUSINESS_MODES.map(([mode]) => mode))
-      || !quantities(input.gramsPerServing, 5000)) return 'ตรวจจำนวนมื้อและกรัมต่อมื้อ';
+      || !quantities(input.gramsPerServing, 5000, knownIds)) return 'ตรวจจำนวนมื้อและกรัมต่อมื้อ';
     const plan: BusinessInput = {
       mode: input.mode, budget: input.budget, servings: input.servings, fulfillment, gramsPerServing: input.gramsPerServing,
     };

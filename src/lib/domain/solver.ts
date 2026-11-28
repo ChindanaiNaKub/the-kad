@@ -1,6 +1,6 @@
 import { CATEGORIES, CATEGORY_LABELS } from './model.ts';
 import type { Basket, BasketLine, Category, Comparison, Offer, Plan, PlanInput, Targets } from './model.ts';
-import { deliveryFee, priceBasket, priceLine } from './pricing.ts';
+import { cheapestLine, deliveryFee, priceBasket, priceLine } from './pricing.ts';
 
 const DAILY_CAPS = [300, 300, 500, 40, 10] as const;
 const BEAM_WIDTH = 96;
@@ -115,7 +115,14 @@ function searchShop(
   const weights = CATEGORIES.map(() => 0);
   const empty: SearchState = { weights, count: 0, groups: 0, grams: 0, largest: 0, goods: 0, energy: 0, protein: 0, score: 0 };
   let states = [empty];
-  const orders = orderedOffers(offers.filter((offer) => offer.category !== 'seasoning'));
+  const byIngredient = new Map<string, Offer[]>();
+  for (const offer of offers) {
+    if (offer.category === 'seasoning') continue;
+    const alternatives = byIngredient.get(offer.id);
+    if (alternatives) alternatives.push(offer);
+    else byIngredient.set(offer.id, [offer]);
+  }
+  const orders = orderedOffers([...byIngredient.values()].map(([offer]) => offer));
   if (orders.length < minimum || delivery > limit) return undefined;
 
   function score(state: SearchState, progress: number) {
@@ -138,7 +145,7 @@ function searchShop(
   let best: SearchState | undefined;
   for (const [index, offer] of orders.entries()) {
     const category = CATEGORIES.indexOf(offer.category);
-    const choices = portions(offer, caps[category], personDays);
+    const choices = byIngredient.get(offer.id)!.flatMap((alternative) => portions(alternative, caps[category], personDays));
     const progress = (index + 1) / orders.length;
     const candidates = [...states];
     for (const state of states) {
@@ -201,8 +208,8 @@ function compareSameBasket(
     const lines: BasketLine[] = [];
     const missing: string[] = [];
     for (const [id, grams] of Object.entries(requested)) {
-      const offer = offers.find((row) => row.shop === shop && row.id === id && eligible(row, input));
-      if (offer) lines.push(priceLine(offer, grams));
+      const line = cheapestLine(offers.filter((row) => row.shop === shop && row.id === id && eligible(row, input)), grams);
+      if (line) lines.push(line);
       else missing.push(offers.find((row) => row.id === id)?.name ?? id);
     }
     return { shop, missing, basket: missing.length || !lines.length ? undefined : evaluate(shop, lines, input, targets) };
@@ -251,7 +258,8 @@ export function solve(offers: Offer[], input: PlanInput): Plan {
     if (!basket) {
       const enoughOffers = shops.some((shop) => {
         const rows = allowed.filter((offer) => offer.shop === shop && offer.category !== 'seasoning');
-        return rows.length >= (input.mode === 'variety' ? 8 : 5) && new Set(rows.map((row) => row.category)).size >= 3;
+        return new Set(rows.map((row) => row.id)).size >= (input.mode === 'variety' ? 8 : 5)
+          && new Set(rows.map((row) => row.category)).size >= 3;
       });
       const alternate = enoughOffers ? find(input.mode, Infinity) : undefined;
       if (!alternate) return { ...empty, message: 'ยังไม่พบตะกร้าที่ผ่านกติกาด้วยข้อเสนอและอาหารที่เลือก' };

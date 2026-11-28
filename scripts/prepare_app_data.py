@@ -46,9 +46,13 @@ def parse_offer(row):
         raise ValueError("invalid price range")
     return {
         "shop": row["shop"], "vendor": row.get("vendor", ""), "orderable": row["orderable"] == "true",
-        "id": row["item_id"], "name": row["item_th"], "category": row["category"],
+        "id": row["item_id"], "name": row["item_th"], "nameEn": row["item_en"], "category": row["category"],
+        "mock": mock, "priceBasis": row["price_basis"],
         "soldAs": row["sold_as"], "packGrams": number(row, "pack_g", minimum=1, integer=True),
         "packCount": number(row, "pack_count", minimum=1, integer=True), "packPrice": price,
+        "pieceGrams": number(row, "piece_g", minimum=1) if row["piece_g"] else None,
+        "minPrice": minimum, "maxPrice": maximum,
+        "asSoldUnitPrice": satang(row, "price_per_100g_as_sold"),
         "unitPrice": satang(row, "price_per_100g_edible"),
         "energy": number(row, "energy_kcal_per_100g"), "protein": number(row, "protein_g_per_100g"),
         "yieldRatio": number(row, "edible_yield_pct", minimum=1, maximum=100) / 100,

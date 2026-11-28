@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { offers } from '../lib/data/offers';
 import { CATEGORY_LABELS, DEFAULT_INPUT, EXCLUSIONS, MODES } from '../lib/domain/model';
 import type { Basket, Exclusion, Fulfillment, Mode, Offer, Plan, PlanInput } from '../lib/domain/model';
 import { lineTotals } from '../lib/domain/pricing';
@@ -13,9 +12,6 @@ import type { SellerOption } from '../lib/domain/business';
 import { date, fulfillmentLabel, money, number } from './format';
 import { TotalsBreakdown } from './totals';
 
-const market = new Map(offers.filter((row) => !row.orderable).map((row) => [row.id, row]));
-const ingredients = [...new Map(offers.filter((row) => row.orderable).map((row) => [row.id, row])).values()]
-  .sort((a, b) => a.name.localeCompare(b.name, 'th'));
 const numericInputs = [
   ['budget', 'งบรวม (บาท)', 0.01, 100_000, 0.01],
   ['days', 'จำนวนวัน', 1, 30, 1],
@@ -23,6 +19,7 @@ const numericInputs = [
 ] as const;
 
 function PriceSource({ offer }: { offer: Offer }) {
+  if (offer.mock) return <span>ราคาจำลอง · {date(offer.date)}{offer.vendor && ` · ${offer.vendor}`}</span>;
   return <a className="inline-flex min-h-6 max-w-full items-center text-forest underline underline-offset-2"
     href={offer.source} target="_blank" rel="noreferrer">{date(offer.date)} · แหล่งราคา</a>;
 }
@@ -43,7 +40,7 @@ function NutritionMeter({ label, unit, value, min, max }: { label: string; unit:
   );
 }
 
-function IngredientLines({ basket, mode }: { basket: Basket; mode: Mode }) {
+function IngredientLines({ basket, mode, market }: { basket: Basket; mode: Mode; market: Map<string, Offer> }) {
   const displayed = lineTotals(basket.lines, basket.totals);
   return (
     <ul className="divide-y divide-line">
@@ -73,8 +70,9 @@ function IngredientLines({ basket, mode }: { basket: Basket; mode: Mode }) {
   );
 }
 
-function Results({ result, input, selectedShop, onSelect, onReview }: {
+function Results({ result, input, selectedShop, onSelect, onReview, market }: {
   result: Plan; input: PlanInput; selectedShop?: string; onSelect: (shop: string) => void; onReview: (basket: Basket) => void;
+  market: Map<string, Offer>;
 }) {
   const basket = result.comparisons.find((row) => row.shop === selectedShop)?.basket ?? result.basket;
   const onBudget = basket && basket.totals.total <= input.budget;
@@ -149,7 +147,7 @@ function Results({ result, input, selectedShop, onSelect, onReview }: {
           <div className="mt-5">
             <h3 className="text-lg font-bold text-pine">วัตถุดิบ · {number(basket.lines.length)} ชนิด</h3>
             <p className="mt-1 mb-1 text-sm text-muted">ราคารวมค่าบริการ 5% แล้ว เปิดแต่ละรายการเพื่อดูส่วนเกินและแหล่งราคา</p>
-            <IngredientLines basket={basket} mode={input.mode} />
+            <IngredientLines basket={basket} mode={input.mode} market={market} />
           </div>
         </>
       )}
@@ -157,7 +155,10 @@ function Results({ result, input, selectedShop, onSelect, onReview }: {
   );
 }
 
-export function Household({ sellers, accountId }: { sellers: SellerOption[]; accountId: string }) {
+export function Household({ sellers, accountId, offers }: { sellers: SellerOption[]; accountId: string; offers: Offer[] }) {
+  const market = new Map(offers.filter((row) => !row.orderable).map((row) => [row.id, row]));
+  const ingredients = [...new Map(offers.filter((row) => row.orderable).map((row) => [row.id, row])).values()]
+    .sort((a, b) => a.name.localeCompare(b.name, 'th'));
   const [fields, setFields] = useState({ budget: '700', days: '7', people: '2' });
   const [mode, setMode] = useState<Mode>('budget');
   const [exclusions, setExclusions] = useState<Exclusion[]>(DEFAULT_INPUT.exclusions);
@@ -326,7 +327,7 @@ export function Household({ sellers, accountId }: { sellers: SellerOption[]; acc
         <div ref={results} tabIndex={-1} className="min-w-0 rounded-3xl">
           {dirty || busy ? (
             <section className="panel" aria-live="polite"><h2 className="text-2xl font-bold text-pine">ตะกร้าของคุณ</h2><p className="mt-2 text-muted">{busy ? 'กำลังเทียบราคาและจัดตะกร้า…' : 'กดคำนวณตะกร้าเพื่อดูผลตามตัวเลือกใหม่'}</p></section>
-          ) : <Results result={calculation.result} input={calculation.input} selectedShop={selectedShop} onSelect={setSelectedShop} onReview={review} />}
+          ) : <Results result={calculation.result} input={calculation.input} selectedShop={selectedShop} onSelect={setSelectedShop} onReview={review} market={market} />}
         </div>
       </div>
       <dialog ref={dialog} className="plain-dialog" aria-labelledby="confirm-title" onClose={() => setPending(undefined)}>

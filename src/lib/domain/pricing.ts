@@ -26,6 +26,15 @@ export function priceLine(offer: Offer, edibleGrams: number): BasketLine {
   };
 }
 
+export function cheapestLine(offers: Offer[], edibleGrams: number): BasketLine | undefined {
+  let best: BasketLine | undefined;
+  for (const offer of offers) {
+    const line = priceLine(offer, edibleGrams);
+    if (!best || line.goods < best.goods) best = line;
+  }
+  return best;
+}
+
 // Allocate the fee from the basket total so displayed line totals reconcile to the satang.
 export function lineTotals(lines: BasketLine[], totals: Totals): number[] {
   if (!totals.goods) return lines.map(() => 0);

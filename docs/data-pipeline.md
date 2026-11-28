@@ -9,9 +9,12 @@
 | `data/nutrition.csv` | nutrition 42 รายการ ต่อ 100 กรัมส่วนที่กินได้ |
 | `scripts/merge_data.py` | map ชื่อไทยเป็น item ID, join nutrition, normalize, sort |
 | `data/offers.csv` | ข้อมูลที่สร้างให้แอป 108 แถว รวมราคาอ้างอิง 25 แถว ห้ามแก้ด้วยมือ |
-| `scripts/prepare_app_data.py` | ตรวจ CSV และแปลงเป็น JSON สำหรับ Next.js ก่อน dev/test/build |
+| `scripts/prepare_app_data.py` | ตรวจ CSV และแปลงเป็น JSON ชั่วคราวสำหรับนำเข้าและทดสอบ |
+| `npm run db:migrate` | แทนชุดข้อมูลในตาราง `offers` ของ SQLite ใน transaction เดียว |
 
 รันจาก root ด้วย `python3 scripts/merge_data.py` ไม่มี third-party Python dependencies ตรวจ diff ก่อนรับผล หากแก้ mapping จำนวนแถวอาจเปลี่ยนได้แต่ต้องอธิบายเหตุผล
+
+หลังแก้ข้อมูลต้นทางและสร้าง CSV แล้ว รัน `npm run db:migrate` จาก root เพื่อให้แอปเห็นข้อมูลล่าสุด คำสั่งใช้ `KAAD_DB_PATH` เดียวกับแอป ถ้านำเข้าล้มเหลว SQLite เก็บแค็ตตาล็อกเดิม การคำนวณและยืนยันออเดอร์อ่านจาก SQLite
 
 ## Output schema
 

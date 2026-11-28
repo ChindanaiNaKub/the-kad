@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { db } from './db.ts';
+import { listCatalogs } from './offers.ts';
 
 export type Role = 'general_customer' | 'business_customer' | 'seller';
 export type Account = { id: string; email: string; name: string; role: Role };
@@ -35,7 +36,8 @@ export async function createAccount(email: string, password: string, name: strin
   email = emailAddress(email);
   name = name.trim();
   if (!validEmail(email) || !validPassword(password) || !name || name.length > 80
-    || (!['general_customer', 'business_customer', 'seller'].includes(role)) || (role === 'seller' && !['Big C Online', 'Makro'].includes(catalog ?? ''))) return null;
+    || !['general_customer', 'business_customer', 'seller'].includes(role)
+    || (role === 'seller' && !listCatalogs().includes(catalog ?? ''))) return null;
   const id = randomUUID();
   const salt = randomBytes(16).toString('hex');
   const hash = await derive(password, salt);

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useActionState, useState } from 'react';
 import { login, register } from '../lib/server/auth-actions';
 
-export function AuthForm({ signingUp }: { signingUp: boolean }) {
+export function AuthForm({ signingUp, catalogs = [] }: { signingUp: boolean; catalogs?: string[] }) {
   const [message, action, pending] = useActionState(signingUp ? register : login, '');
   const [role, setRole] = useState('general_customer');
   return (
@@ -22,9 +22,10 @@ export function AuthForm({ signingUp }: { signingUp: boolean }) {
           <label className="block text-sm font-semibold">{role === 'general_customer' ? 'ชื่อที่แสดง' : 'ชื่อร้าน'}
             <input name="name" className="field mt-1" autoComplete={role === 'general_customer' ? 'name' : 'organization'} maxLength={80} required />
           </label>
-          {role === 'seller' && <label className="block text-sm font-semibold">แค็ตตาล็อกราคาอ้างอิงสำหรับเดโม
+          {role === 'seller' && <label className="block text-sm font-semibold">แค็ตตาล็อกราคาจำลองสำหรับเดโม
             <select name="catalog" required className="field mt-1">
-              <option value="">เลือกแค็ตตาล็อก</option><option>Big C Online</option><option>Makro</option>
+              <option value="">เลือกแค็ตตาล็อก</option>
+              {catalogs.map((catalog) => <option key={catalog}>{catalog}</option>)}
             </select>
             <span className="mt-1 block font-normal text-muted">ใช้ข้อมูลราคาเพื่อจำลองรายการขายของร้านคุณ</span>
           </label>}
