@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'no
 import { db } from './db.ts';
 import { listCatalogs } from './offers.ts';
 
-export type Role = 'general_customer' | 'business_customer' | 'seller';
+export type Role = 'business_customer' | 'seller';
 export type Account = { id: string; email: string; name: string; role: Role };
 export const SESSION_SECONDS = 60 * 60 * 24 * 7;
 
@@ -48,7 +48,7 @@ export async function createAccount(email: string, password: string, name: strin
   email = emailAddress(email);
   name = name.trim();
   if (!validEmail(email) || !validPassword(password) || !name || name.length > 80
-    || !['general_customer', 'business_customer', 'seller'].includes(role)
+    || !['business_customer', 'seller'].includes(role)
     || (role === 'seller' && !listCatalogs().includes(catalog ?? ''))) return null;
   const id = randomUUID();
   const hash = await hashPassword(password);
@@ -61,7 +61,8 @@ async function verifyCredentials(email: string, password: string) {
   email = emailAddress(email);
   if (!validEmail(email) || !password || Buffer.byteLength(password) > 256) return null;
   const user = db().prepare('SELECT id, email, name, role, password FROM users WHERE email = ?').get(email) as (Account & { password: string }) | undefined;
-  return await matchesPassword(password, user?.password) ? user ?? null : null;
+  if (!user || (user.role !== 'business_customer' && user.role !== 'seller')) return null;
+  return await matchesPassword(password, user.password) ? user : null;
 }
 
 export async function authenticate(email: string, password: string): Promise<Account | null> {
@@ -101,7 +102,7 @@ export function accountForToken(token?: string): Account | null {
     SELECT users.id, email, name, role FROM sessions JOIN users ON users.id = sessions.user_id
     WHERE token_hash = ? AND expires_at > ?
   `).get(digest(token), Date.now()) as Account | undefined;
-  return account ? { ...account } : null;
+  return account && (account.role === 'business_customer' || account.role === 'seller') ? { ...account } : null;
 }
 
 export function revokeSession(token?: string) {

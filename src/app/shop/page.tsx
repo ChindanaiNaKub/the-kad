@@ -3,7 +3,7 @@ import { ShopInbox } from '../../components/shop-inbox';
 import { Shell } from '../../components/shell';
 import { requireRole } from '../../lib/server/session';
 
-export const metadata: Metadata = { title: 'จัดออเดอร์ร้าน' };
+export const metadata: Metadata = { title: 'ใบหยิบเข้าแผง' };
 
 export default async function ShopPage() {
   const account = await requireRole('seller');

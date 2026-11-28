@@ -6,7 +6,7 @@ import { login, register } from '../lib/server/auth-actions';
 
 export function AuthForm({ signingUp, catalogs = [] }: { signingUp: boolean; catalogs?: string[] }) {
   const [message, action, pending] = useActionState(signingUp ? register : login, '');
-  const [role, setRole] = useState('general_customer');
+  const [role, setRole] = useState('business_customer');
   const [showPassword, setShowPassword] = useState(false);
   return (
     <section className="panel mx-auto max-w-md space-y-4">
@@ -15,21 +15,20 @@ export function AuthForm({ signingUp, catalogs = [] }: { signingUp: boolean; cat
         {signingUp && <>
           <label className="block text-sm font-semibold">ประเภทบัญชี
             <select name="role" className="field mt-1" value={role} onChange={(event) => setRole(event.target.value)}>
-              <option value="general_customer">General Customer · ซื้อไปทำกินที่บ้าน</option>
-              <option value="business_customer">Business Customer · ซื้อไปทำอาหารขาย</option>
-              <option value="seller">Seller · ขายวัตถุดิบ</option>
+              <option value="business_customer">ร้านอาหาร · จัดซื้อวัตถุดิบ</option>
+              <option value="seller">แผงค้า · ขายวัตถุดิบ</option>
             </select>
           </label>
-          <label className="block text-sm font-semibold">{role === 'general_customer' ? 'ชื่อที่แสดง' : 'ชื่อร้าน'}
-            <input name="name" className="field mt-1" autoComplete={role === 'general_customer' ? 'name' : 'organization'}
-              placeholder={role === 'general_customer' ? 'เช่น สมชาย ใจดี' : 'เช่น ร้านครัวบ้านเรา'} maxLength={80} required />
+          <label className="block text-sm font-semibold">ชื่อร้าน
+            <input name="name" className="field mt-1" autoComplete="organization"
+              placeholder="เช่น ร้านข้าวแกงป้าไก่" maxLength={80} required />
           </label>
-          {role === 'seller' && <label className="block text-sm font-semibold">แค็ตตาล็อกราคาจำลองสำหรับเดโม
+          {role === 'seller' && <label className="block text-sm font-semibold">แผงของร้านในเดโม
             <select name="catalog" required className="field mt-1">
-              <option value="">เลือกแค็ตตาล็อก</option>
+              <option value="">เลือกแผง</option>
               {catalogs.map((catalog) => <option key={catalog}>{catalog}</option>)}
             </select>
-            <span className="mt-1 block font-normal text-muted">ใช้ข้อมูลราคาเพื่อจำลองรายการขายของร้านคุณ</span>
+            <span className="mt-1 block font-normal text-muted">ใช้ข้อมูลราคาจำลองของแผงนี้ในเดโม</span>
           </label>}
         </>}
         <label className="block text-sm font-semibold">อีเมล

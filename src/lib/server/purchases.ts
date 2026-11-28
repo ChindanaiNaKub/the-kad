@@ -1,145 +1,126 @@
-import { listCustomerOffers } from './offers.ts';
-import { BUSINESS_MODES, householdOffers, planPurchase, sellerHasIngredients, sellerOfferGroup } from '../domain/business.ts';
-import type { BusinessInput, SellerOption, SupplyGroup } from '../domain/business.ts';
-import { EXCLUSIONS, MODES } from '../domain/model.ts';
-import type { Fulfillment, PlanInput } from '../domain/model.ts';
-import type { Order } from '../domain/order.ts';
-import { solve } from '../domain/solver.ts';
+import { MARKET_MODES, solveMarket } from '../domain/market.ts';
+import type { MarketInput } from '../domain/market.ts';
+import type { Order, OrderLineStatus } from '../domain/order.ts';
+import type { SellerOption } from '../domain/model.ts';
 import type { Account } from './accounts.ts';
 import { db } from './db.ts';
+import { listOffers } from './offers.ts';
 
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 const integer = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
-const member = <T extends string>(value: unknown, options: readonly T[]): value is T =>
-  options.some((option) => option === value);
-const validIds = (value: unknown, knownIds: Set<string>): value is string[] =>
-  Array.isArray(value) && value.length <= knownIds.size && value.every((id) => typeof id === 'string' && knownIds.has(id));
-const quantities = (value: unknown, max: number, knownIds: Set<string>): value is Record<string, number> =>
-  object(value) && Object.keys(value).length <= knownIds.size
-  && Object.entries(value).every(([id, grams]) => knownIds.has(id) && integer(grams, 1, max));
-
-function fulfillmentOf(value: unknown): Fulfillment | null {
-  if (!object(value)) return null;
-  if (value.kind === 'pickup') return { kind: 'pickup' };
-  if (value.kind === 'delivery' && member(value.distance, ['near', 'middle', 'far'] as const)) {
-    return { kind: 'delivery', distance: value.distance };
-  }
-  return null;
-}
 
 export function listSellers(): SellerOption[] {
-  const sellers = db().prepare(`
-    SELECT id, name, catalog, EXISTS (
-      SELECT 1 FROM seller_ingredient_offers JOIN seller_ingredients ON seller_ingredients.id = ingredient_id
-      WHERE seller_ingredients.seller_id = users.id
-    ) OR EXISTS (
-      SELECT 1 FROM seller_catalog_prices WHERE seller_id = users.id AND catalog = users.catalog
-    ) AS hasOwnListings, (
-      SELECT json_group_array(CASE WHEN ingredient_key LIKE 'catalog:%' THEN substr(ingredient_key, 9)
-        ELSE 'seller-ingredient:' || substr(ingredient_key, 7) END)
-      FROM seller_ingredient_states WHERE seller_id = users.id AND status <> 'available'
-    ) AS unavailable
-    FROM users
-    WHERE role = 'seller' AND (
-      EXISTS (SELECT 1 FROM offers WHERE shop = users.catalog AND orderable = 1)
-      OR EXISTS (
-        SELECT 1 FROM seller_ingredient_offers JOIN seller_ingredients ON seller_ingredients.id = ingredient_id
-        WHERE seller_ingredients.seller_id = users.id
-      )
-    )
-    ORDER BY users.rowid
-  `).all();
-  return sellers.map(({ id, name, catalog, unavailable, hasOwnListings }) => ({
-    id: String(id), name: String(name), catalog: String(catalog), unavailableIds: JSON.parse(String(unavailable)),
-    ...(hasOwnListings ? { offerGroup: 'seller:' + id } : {}),
-  }));
+  return db().prepare(`
+    SELECT id, name, catalog FROM users
+    WHERE role = 'seller' AND catalog IN (SELECT DISTINCT shop FROM offers WHERE orderable = 1)
+    ORDER BY rowid
+  `).all().map((row) => ({ id: String(row.id), name: String(row.name), catalog: String(row.catalog) }));
 }
 
 export function listOrders(account: Account): Order[] {
   const query = account.role === 'seller'
     ? 'SELECT snapshot, status FROM orders WHERE seller_id = ? ORDER BY created_at DESC, id DESC LIMIT 100'
     : 'SELECT snapshot, status FROM orders WHERE customer_id = ? ORDER BY created_at DESC, id DESC LIMIT 100';
-  return db().prepare(query).all(account.id).map((row) => ({
-    ...JSON.parse(String(row.snapshot)), status: row.status,
-  }));
+  return db().prepare(query).all(account.id).map((row) => {
+    const order = JSON.parse(String(row.snapshot)) as Order;
+    const status = row.status as Order['status'];
+    return {
+      ...order, status,
+      lines: order.lines.map((line) => ({
+        ...line, status: line.status ?? (status === 'accepted' ? 'picked' : 'pending'),
+      })),
+    };
+  });
 }
 
-export function acceptPurchase(account: Account, id: string): boolean {
+export function setOrderLineStatus(account: Account, id: string, lineId: string, status: OrderLineStatus): boolean {
   if (account.role !== 'seller') return false;
-  return Boolean(db().prepare("UPDATE orders SET status = 'accepted' WHERE id = ? AND seller_id = ?").run(id, account.id).changes);
+  if (status !== 'pending' && status !== 'picked' && status !== 'out') return false;
+  const database = db();
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    const row = database.prepare('SELECT snapshot, status FROM orders WHERE id = ? AND seller_id = ?').get(id, account.id);
+    if (!row || row.status === 'accepted') { database.exec('COMMIT'); return false; }
+    const order = JSON.parse(String(row.snapshot)) as Order;
+    for (const entry of order.lines) entry.status ??= 'pending';
+    const line = order.lines.find((entry) => entry.id === lineId);
+    if (!line) { database.exec('COMMIT'); return false; }
+    if (line.status === status) { database.exec('COMMIT'); return true; }
+    line.status = status;
+    if (order.lines.every((entry) => entry.status !== 'pending')) {
+      const goods = order.lines.filter((entry) => entry.status === 'picked').reduce((sum, entry) => sum + entry.cost, 0);
+      const service = Math.floor((goods * 5 + 50) / 100);
+      order.status = 'accepted';
+      order.totals = { goods, service, total: goods + service };
+    }
+    const changed = Boolean(database.prepare('UPDATE orders SET status = ?, snapshot = ? WHERE id = ? AND seller_id = ?')
+      .run(order.status, JSON.stringify(order), id, account.id).changes);
+    database.exec('COMMIT');
+    return changed;
+  } catch (error) {
+    database.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+function readInput(value: unknown): MarketInput | string {
+  if (!object(value) || typeof value.market !== 'string' || !value.market
+    || !integer(value.budget, 1, 10_000_000)
+    || !MARKET_MODES.some((mode) => mode.id === value.mode)
+    || !Array.isArray(value.lines) || !value.lines.length || value.lines.length > 30) return 'ข้อมูลตะกร้าไม่ถูกต้อง';
+  const lines = [];
+  for (const row of value.lines) {
+    if (!object(row) || typeof row.itemId !== 'string' || !row.itemId || row.itemId.length > 100
+      || typeof row.unit !== 'string' || !row.unit || row.unit.length > 20
+      || typeof row.quantity !== 'number' || !Number.isFinite(row.quantity) || row.quantity <= 0 || row.quantity > 100_000) {
+      return 'ตรวจปริมาณและหน่วยของวัตถุดิบอีกครั้ง';
+    }
+    lines.push({ itemId: row.itemId, unit: row.unit, quantity: row.quantity });
+  }
+  return { market: value.market, budget: value.budget, mode: value.mode as MarketInput['mode'], lines };
 }
 
 export function placePurchase(account: Account, payload: unknown): string | null {
-  if (account.role === 'seller' || !object(payload) || !object(payload.input)
+  if (account.role !== 'business_customer' || !object(payload)
     || typeof payload.id !== 'string' || !/^[a-f\d-]{36}$/i.test(payload.id)) return 'ข้อมูลออเดอร์ไม่ถูกต้อง';
-  const { input, id } = payload;
-  const database = db();
-  const requestPrefix = account.id + ':' + id;
-  if (database.prepare('SELECT 1 FROM orders WHERE id = ?').get(requestPrefix + ':0')) return null;
-  const fulfillment = fulfillmentOf(input.fulfillment);
-  if (!fulfillment || !integer(input.budget, 1, 10_000_000)) return 'ตรวจงบและวิธีรับของ';
+  const input = readInput(payload.input);
+  if (typeof input === 'string') return input;
+  const plan = solveMarket(listOffers(), input);
+  if (plan.status === 'empty' || plan.status === 'missing' || !plan.sheets.length) return 'ตะกร้านี้ยังส่งไม่ได้ กรุณาตรวจรายการ';
+  if (plan.total !== payload.quote) return 'ราคาตะกร้าเปลี่ยน กรุณาคำนวณใหม่';
   const sellers = listSellers();
-  const offers = listCustomerOffers(sellers);
-  const knownIds = new Set(offers.filter((row) => row.orderable).map((row) => row.id));
-  let groups: SupplyGroup[];
-  if (account.role === 'general_customer') {
-    if (!member(input.mode, MODES.map((mode) => mode.id))
-      || !integer(input.days, 1, 30) || !integer(input.people, 1, 20)
-      || !Array.isArray(input.exclusions) || input.exclusions.length > EXCLUSIONS.length
-      || !input.exclusions.every((item) => member(item, EXCLUSIONS.map((option) => option.id)))
-      || !validIds(input.omittedIds, knownIds) || !quantities(input.manual, 300_000, knownIds)) return 'ข้อมูลตะกร้าไม่ถูกต้อง';
-    const plan: PlanInput = {
-      mode: input.mode, budget: input.budget, days: input.days, people: input.people, fulfillment,
-      exclusions: input.exclusions, omittedIds: input.omittedIds, manual: input.manual,
-    };
-    const seller = sellers.find((entry) => entry.id === payload.sellerId);
-    if (!seller) return 'กรุณาเลือกผู้ขายที่ลงทะเบียนสำหรับตะกร้านี้';
-    const result = solve(householdOffers(offers, sellers), plan);
-    const basket = result.comparisons.find((item) => item.shop === sellerOfferGroup(seller))?.basket;
-    if (!basket || basket.violations.length || basket.totals.total > input.budget
-      || (plan.mode === 'target' && !basket.inTarget)) return 'ตะกร้านี้ส่งไม่ได้ กรุณาคำนวณใหม่';
-    groups = [{ seller, lines: basket.lines, totals: basket.totals }];
-  } else {
-    if (!integer(input.servings, 1, 500) || !member(input.mode, BUSINESS_MODES.map(([mode]) => mode))
-      || !quantities(input.gramsPerServing, 5000, knownIds)) return 'ตรวจจำนวนมื้อและกรัมต่อมื้อ';
-    const plan: BusinessInput = {
-      mode: input.mode, budget: input.budget, servings: input.servings, fulfillment, gramsPerServing: input.gramsPerServing,
-    };
-    const result = planPurchase(offers, sellers, plan);
-    if (!result.groups) return result.error ?? 'จัดตะกร้าไม่ได้';
-    groups = result.groups;
-  }
+  const picked = plan.sheets.map((sheet) => {
+    const seller = sellers.find((entry) => entry.catalog === sheet.stall);
+    return seller ? { sheet, seller } : null;
+  });
+  if (picked.some((row) => !row)) return 'ยังไม่มีบัญชีแผงสำหรับรายการนี้';
 
-  const quote = groups.reduce((sum, group) => sum + group.totals.total, 0);
-  if (quote !== payload.quote) return 'ราคาตะกร้าเปลี่ยน กรุณาคำนวณใหม่';
-  if (account.role === 'business_customer' && JSON.stringify(groups.map((group) => group.seller.id)) !== JSON.stringify(payload.sellerIds)) return 'รายชื่อผู้ขายเปลี่ยน กรุณาคำนวณใหม่';
-
+  const database = db();
+  const requestPrefix = account.id + ':' + payload.id;
+  if (database.prepare('SELECT 1 FROM orders WHERE id = ?').get(requestPrefix + ':0')) return null;
   database.exec('BEGIN IMMEDIATE');
   try {
-    const currentSellers = listSellers();
-    const currentOffers = new Set(listCustomerOffers(currentSellers).map((offer) => JSON.stringify(offer)));
-    const canFulfill = groups.every(({ seller, lines }) => {
-      const current = currentSellers.find((entry) => entry.id === seller.id);
-      return current && sellerOfferGroup(current) === sellerOfferGroup(seller)
-        && sellerHasIngredients(current, lines.map((line) => line.offer.id))
-        && lines.every(({ offer }) => currentOffers.has(JSON.stringify(offer)));
-    });
-    if (!canFulfill) {
-      database.exec('ROLLBACK');
-      return 'ราคาหรือสถานะวัตถุดิบเปลี่ยน กรุณาคำนวณตะกร้าใหม่';
-    }
     const insert = database.prepare('INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING');
     const createdAt = new Date().toISOString();
-    for (const [index, group] of groups.entries()) {
+    let allocated = 0;
+    for (const [index, row] of picked.entries()) {
+      const { sheet, seller } = row!;
+      const service = index === picked.length - 1
+        ? plan.service - allocated
+        : Math.round(sheet.goods * plan.service / Math.max(plan.goods, 1));
+      allocated += service;
       const order: Order = {
-        id: requestPrefix + ':' + index, shop: group.seller.name, createdAt, status: 'submitted', fulfillment, totals: group.totals,
-        lines: group.lines.map((line) => ({
-          id: line.offer.id, name: line.offer.name, grams: line.purchasedGrams, packs: line.packs,
-          packCount: line.offer.packCount, surplus: line.surplusGrams,
+        id: requestPrefix + ':' + index, shop: sheet.stall, market: sheet.market, createdAt, status: 'submitted',
+        totals: { goods: sheet.goods, service, total: sheet.goods + service },
+        lines: sheet.lines.map((line) => ({
+          id: line.offer.id, name: line.offer.name, quantity: line.quantity, unit: line.unit,
+          unitGrams: line.offer.unitGrams, soldUnit: line.offer.soldUnit, requestedGrams: line.requestedGrams,
+          purchasedGrams: line.purchasedGrams, packages: line.packages,
+          surplusGrams: line.surplusGrams, cost: line.cost, photo: line.offer.photo, status: 'pending',
         })),
       };
-      insert.run(order.id, account.id, group.seller.id, createdAt, order.status, JSON.stringify(order));
+      insert.run(order.id, account.id, seller.id, createdAt, order.status, JSON.stringify(order));
     }
     database.exec('COMMIT');
     return null;

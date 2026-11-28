@@ -1,16 +1,18 @@
-import { BusinessBasket } from '../../components/business-basket';
+import type { Metadata } from 'next';
+import { MarketBasket } from '../../components/market-basket';
 import { Shell } from '../../components/shell';
-import { listSellers } from '../../lib/server/purchases';
-import { listCustomerOffers } from '../../lib/server/offers';
-import { listCustomerDraftIngredients } from '../../lib/server/seller-ingredients';
+import { marketNames } from '../../lib/domain/market';
+import { listOffers } from '../../lib/server/offers';
 import { requireRole } from '../../lib/server/session';
+
+export const metadata: Metadata = { title: 'จัดตะกร้าวัตถุดิบ' };
 
 export default async function BusinessPage() {
   const account = await requireRole('business_customer');
-  const sellers = listSellers();
+  const offers = listOffers().filter((offer) => offer.orderable);
   return (
     <Shell active="business" account={account}>
-      <BusinessBasket accountId={account.id} sellers={sellers} offers={listCustomerOffers(sellers)} drafts={listCustomerDraftIngredients()} />
+      <MarketBasket accountId={account.id} offers={offers} markets={marketNames(offers)} />
     </Shell>
   );
 }

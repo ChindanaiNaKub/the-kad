@@ -2,6 +2,7 @@
 
 import csv
 import json
+import re
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -34,11 +35,18 @@ def parse_offer(row):
         raise ValueError("invalid offer identity")
     source_url = row["source_url"]
     source = urlsplit(source_url)
+    photo_url = row["photo_url"]
+    photo = urlsplit(photo_url)
     mock = row.get("mock") == "true" and row["price_basis"] == "mock_generated"
     has_source = source.scheme == "https" and source.hostname
     documented_mock = mock and not source_url and row["note"].strip()
+    has_photo = (photo.scheme == "https" and photo.hostname) or photo_url.startswith("/")
     if not (has_source or documented_mock):
         raise ValueError("invalid source URL")
+    if row["orderable"] == "true" and not has_photo:
+        raise ValueError("missing photo")
+    if row["orderable"] == "true" and not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", row["price_time"]):
+        raise ValueError("invalid price time")
     date.fromisoformat(row["price_date"])
     minimum, maximum = satang(row, "price_min_thb"), satang(row, "price_max_thb")
     price = satang(row, "pack_price_thb")
@@ -48,7 +56,9 @@ def parse_offer(row):
         "shop": row["shop"], "vendor": row.get("vendor", ""), "orderable": row["orderable"] == "true",
         "id": row["item_id"], "name": row["item_th"], "nameEn": row["item_en"], "category": row["category"],
         "mock": mock, "priceBasis": row["price_basis"],
-        "soldAs": row["sold_as"], "packGrams": number(row, "pack_g", minimum=1, integer=True),
+        "soldAs": row["sold_as"], "unit": row["unit"], "soldUnit": row["sold_unit"], "photo": photo_url,
+        "unitGrams": number(row, "unit_grams", minimum=1, integer=True),
+        "packGrams": number(row, "pack_g", minimum=1, integer=True),
         "packCount": number(row, "pack_count", minimum=1, integer=True), "packPrice": price,
         "pieceGrams": number(row, "piece_g", minimum=1) if row["piece_g"] else None,
         "minPrice": minimum, "maxPrice": maximum,
@@ -57,7 +67,7 @@ def parse_offer(row):
         "energy": number(row, "energy_kcal_per_100g"), "protein": number(row, "protein_g_per_100g"),
         "yieldRatio": number(row, "edible_yield_pct", minimum=1, maximum=100) / 100,
         "allergens": [] if row["allergens"] == "none" else row["allergens"].split(";"),
-        "source": row["source_url"], "date": row["price_date"],
+        "source": row["source_url"], "date": row["price_date"], "time": row["price_time"],
         "note": row["note"],
     }
 
@@ -79,6 +89,7 @@ def main():
     if not offers:
         raise SystemExit("offers.csv has no offers")
     destination = ROOT / "src/lib/data/offers.generated.json"
+    destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(json.dumps(offers, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     print(f"Prepared {len(offers)} offers.")
 

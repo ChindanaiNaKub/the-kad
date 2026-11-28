@@ -4,7 +4,7 @@ import { accountForToken, revokeSession, SESSION_SECONDS } from './accounts';
 import type { Role } from './accounts';
 
 const COOKIE = 'kaad_session';
-export const homeFor = (role: Role) => role === 'seller' ? '/shop/' : role === 'business_customer' ? '/business/' : '/';
+export const homeFor = (role: Role) => role === 'seller' ? '/shop/' : role === 'business_customer' ? '/business/' : '/login/';
 
 export async function currentSessionToken() {
   return (await cookies()).get(COOKIE)?.value;

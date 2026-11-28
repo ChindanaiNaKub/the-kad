@@ -27,7 +27,7 @@ export async function register(_previous: string, data: FormData): Promise<strin
   const password = field(data, 'password');
   const name = field(data, 'name').trim();
   const role = field(data, 'role');
-  if (role !== 'general_customer' && role !== 'business_customer' && role !== 'seller') return 'กรุณาเลือกประเภทบัญชี';
+  if (role !== 'business_customer' && role !== 'seller') return 'กรุณาเลือกประเภทบัญชี';
   if (!name || name.length > 80 || !validEmail(email)) return 'ตรวจชื่อและอีเมลแล้วลองอีกครั้ง';
   if (!validPassword(password)) return 'ใช้รหัสผ่านอย่างน้อย 12 ตัวอักษร และไม่เกิน 256 ไบต์';
   if (!attemptAllowed('register:' + email, 4) || !attemptAllowed('register:global', 60)) {

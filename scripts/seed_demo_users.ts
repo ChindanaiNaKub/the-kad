@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { createAccount } from '../src/lib/server/accounts.ts';
 import type { Role } from '../src/lib/server/accounts.ts';
 import { db } from '../src/lib/server/db.ts';
@@ -6,19 +6,15 @@ import { listCatalogs } from '../src/lib/server/offers.ts';
 
 const catalogs = listCatalogs();
 if (!catalogs.length) throw new Error('Run npm run db:migrate before seeding accounts.');
-const sellerAliases = new Map([
-  ['กาดต้นพยอม (จำลอง)', 'ton-payom'],
-  ['กาดวโรรอส (จำลอง)', 'warorot'],
-  ['ตลาดเมืองใหม่ (จำลอง)', 'muang-mai'],
-]);
 
 const accounts: { email: string; name: string; role: Role; catalog?: string }[] = [
-  { email: 'household@kaad.test', name: 'ครัวเรือนเดโม', role: 'general_customer' },
-  { email: 'business@kaad.test', name: 'ครัวธุรกิจเดโม', role: 'business_customer' },
-  ...catalogs.map((catalog) => {
-    const alias = sellerAliases.get(catalog) ?? createHash('sha256').update(catalog).digest('hex').slice(0, 16);
-    return { email: `seller-${alias}@kaad.test`, name: catalog, role: 'seller' as const, catalog };
-  }),
+  { email: 'business@kaad.test', name: 'ร้านข้าวแกงป้าไก่ (เดโม)', role: 'business_customer' },
+  ...catalogs.map((catalog, index) => ({
+    email: `seller-${String(index + 1).padStart(2, '0')}@kaad.test`,
+    name: catalog,
+    role: 'seller' as const,
+    catalog,
+  })),
 ];
 const created: typeof accounts = [];
 const password = randomBytes(18).toString('base64url');

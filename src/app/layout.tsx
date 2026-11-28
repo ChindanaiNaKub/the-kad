@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: { default: 'Kaad | วางแผนตะกร้าวัตถุดิบ', template: '%s | Kaad' },
+  title: { default: 'Kaad | ใบหยิบวัตถุดิบแยกแผง', template: '%s | Kaad' },
   icons: { apple: '/kaad-icon.png' },
-  description: 'จัดตะกร้าวัตถุดิบตามงบ เทียบราคาและเตรียมออเดอร์สำหรับร้าน',
+  description: 'ติ๊กวัตถุดิบสำหรับร้านอาหาร เทียบราคาแผงในตลาด แล้วได้ใบหยิบแยกแผง',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

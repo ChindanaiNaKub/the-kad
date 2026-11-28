@@ -29,12 +29,12 @@ PCO_MAP = {
 PIECE_G = {"egg": 50, "duck_egg": 62.5, "lime": 45}
 FIELDS = [
     "shop", "vendor", "orderable", "item_id", "item_th", "item_en", "category",
-    "sold_as", "pack_g", "pack_count", "pack_price_thb",
-    "price_min_thb", "price_max_thb",
+    "sold_as", "unit", "sold_unit", "unit_grams", "pack_g", "pack_count", "pack_price_thb",
+    "photo_url", "price_min_thb", "price_max_thb",
     "price_per_100g_as_sold", "price_per_100g_edible",
     "energy_kcal_per_100g", "protein_g_per_100g", "edible_yield_pct",
     "allergens", "piece_g", "mock", "price_basis", "source_url",
-    "price_date", "note",
+    "price_date", "price_time", "note",
 ]
 
 
@@ -71,8 +71,9 @@ def main():
             "shop": row["shop"], "vendor": row["vendor"], "orderable": "true", "item_id": item_id,
             "item_th": n["item_th"], "item_en": n["item_en"],
             "category": n["category"], "sold_as": row["sold_as"],
+            "unit": row["unit"], "sold_unit": row["sold_unit"], "unit_grams": row["unit_grams"],
             "pack_g": f"{pack_g:.0f}", "pack_count": row["pack_count"] or "1",
-            "pack_price_thb": f"{price:.2f}",
+            "pack_price_thb": f"{price:.2f}", "photo_url": row["photo_url"],
             "price_min_thb": f"{price:.2f}",
             "price_max_thb": f"{price:.2f}",
             "price_per_100g_as_sold": f"{as_sold:.2f}",
@@ -83,7 +84,7 @@ def main():
             "allergens": n["allergens"],
             "piece_g": str(PIECE_G.get(item_id, "")),
             "mock": row["mock"], "price_basis": row["price_basis"],
-            "source_url": row["source_url"], "price_date": row["price_date"],
+            "source_url": row["source_url"], "price_date": row["price_date"], "price_time": row["price_time"],
             "note": row["note"],
         })
 
@@ -97,14 +98,17 @@ def main():
             continue
         unit = row["unit"]
         pack_g = {"kg": 1000.0, "egg": 50.0, "fruit": 45.0}[unit]
+        request_unit, request_grams = {"kg": ("กก.", 1000), "egg": ("ฟอง", 50), "fruit": ("ลูก", 45)}[unit]
         as_sold = mid / pack_g * 100
         yield_pct = num(n["edible_yield_pct"]) or 100
         out.append({
             "shop": "ตลาด (ราคาอ้างอิง)", "vendor": "", "orderable": "false",
             "item_id": item_id, "item_th": n["item_th"],
             "item_en": n["item_en"], "category": n["category"],
-            "sold_as": "loose", "pack_g": f"{pack_g:.0f}", "pack_count": "1",
-            "pack_price_thb": f"{mid:.2f}",
+            "sold_as": "loose", "unit": request_unit, "sold_unit": request_unit,
+            "unit_grams": str(request_grams),
+            "pack_g": f"{pack_g:.0f}", "pack_count": "1",
+            "pack_price_thb": f"{mid:.2f}", "photo_url": "",
             "price_min_thb": f"{num(row['price_min_thb']):.2f}",
             "price_max_thb": f"{num(row['price_max_thb']):.2f}",
             "price_per_100g_as_sold": f"{as_sold:.2f}",
@@ -115,7 +119,7 @@ def main():
             "allergens": n["allergens"],
             "piece_g": str(PIECE_G.get(item_id, "")),
             "mock": "false", "price_basis": "reference",
-            "source_url": row["source_url"], "price_date": row["price_date"],
+            "source_url": row["source_url"], "price_date": row["price_date"], "price_time": "",
             "note": "market reference, not an orderable shop; " + row["note"],
         })
 
