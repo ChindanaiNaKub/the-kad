@@ -15,6 +15,10 @@
 }
 
 @layer base {
+  html {
+    @apply max-md:scroll-pb-[calc(6rem+env(safe-area-inset-bottom))];
+  }
+
   body {
     @apply bg-canvas font-sans text-ink antialiased;
   }

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { planPurchase } from '../src/lib/domain/business.ts';
 import { DEFAULT_INPUT } from '../src/lib/domain/model.ts';
 import { solve } from '../src/lib/domain/solver.ts';
-import { accountForToken, authenticate, createAccount, createSession, revokeSession } from '../src/lib/server/accounts.ts';
+import { accountForToken, authenticate, authenticateSession, changeDisplayName, changePassword, createAccount, createSession, revokeSession } from '../src/lib/server/accounts.ts';
 import { listCatalogs, listOffers, replaceOffers } from '../src/lib/server/offers.ts';
 import { acceptPurchase, listOrders, listSellers, placePurchase } from '../src/lib/server/purchases.ts';
 
@@ -38,6 +38,60 @@ test('registers a General Customer, verifies credentials, and revokes the sessio
   assert.deepEqual(accountForToken(token), customer);
   revokeSession(token);
   assert.equal(accountForToken(token), null);
+});
+
+test('only a live session can update its own display name', async () => {
+  const account = await createAccount('display-name@example.test', password, 'Original', 'business_customer');
+  assert.ok(account);
+  const owner = createSession(account.id);
+  assert.equal(changeDisplayName(undefined, 'Anonymous'), 'signed-out');
+  assert.equal(changeDisplayName(owner, ' '), 'invalid');
+  assert.equal(changeDisplayName(owner, 'ช'.repeat(81)), 'invalid');
+  assert.equal(changeDisplayName(owner, 'prefix\u202Esuffix'), 'invalid');
+  assert.equal(changeDisplayName(owner, '  ชื่อใหม่  '), 'saved');
+  assert.deepEqual(accountForToken(owner), { ...account, name: 'ชื่อใหม่' });
+  revokeSession(owner);
+  assert.equal(changeDisplayName(owner, 'Revoked'), 'signed-out');
+});
+
+test('changing a password requires the current password and revokes every session for that account', async () => {
+  const account = await createAccount('change-password@example.test', password, 'Owner', 'general_customer');
+  const other = await createAccount('other-session@example.test', password, 'Other', 'general_customer');
+  assert.ok(account && other);
+  const owner = createSession(account.id);
+  const second = createSession(account.id);
+  const otherToken = createSession(other.id);
+  const next = 'new valid test password';
+
+  assert.equal(await changePassword(undefined, password, next), 'signed-out');
+  assert.equal(await changePassword(owner, password, password), 'invalid');
+  assert.equal(await changePassword(owner, password, 'short'), 'invalid');
+  assert.equal(await changePassword(owner, 'wrong password', next), 'incorrect');
+  assert.ok(accountForToken(owner));
+  const concurrent = await Promise.all([
+    changePassword(owner, password, next),
+    changePassword(second, password, next),
+  ]);
+  assert.deepEqual(concurrent.sort(), ['saved', 'signed-out']);
+  assert.equal(accountForToken(owner), null);
+  assert.equal(accountForToken(second), null);
+  assert.equal(accountForToken(otherToken)?.id, other.id);
+  assert.equal(await authenticateSession(account.email, password), null);
+  const session = await authenticateSession(account.email, next);
+  assert.equal(accountForToken(session?.token)?.id, account.id);
+});
+
+test('password change attempts are limited across sessions of the same account', async () => {
+  const account = await createAccount('change-limit@example.test', password, 'Owner', 'general_customer');
+  assert.ok(account);
+  const owner = createSession(account.id);
+  const second = createSession(account.id);
+  const next = 'new valid test password';
+  for (let attempt = 0; attempt < 5; attempt++) {
+    assert.equal(await changePassword(owner, 'wrong password', next), 'incorrect');
+  }
+  assert.equal(await changePassword(second, password, next), 'limited');
+  assert.equal(accountForToken(second)?.id, account.id);
 });
 
 test('mixes catalog suppliers for Business Customer and isolates buy and sell order access', async () => {
