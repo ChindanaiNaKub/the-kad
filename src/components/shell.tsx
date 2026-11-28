@@ -47,7 +47,7 @@ export function Shell({ active, account, children }: { active: 'business' | 'sho
                 <NavIcon name={roleItem.icon} />
                 {roleItem.label}
               </Link>
-              <Link href="/settings/" aria-current={active === 'settings' ? 'page' : undefined} className={navButton}>
+              <Link href={'/settings/?role=' + account.role} aria-current={active === 'settings' ? 'page' : undefined} className={navButton}>
                 <NavIcon name="settings" />
                 ตั้งค่า
               </Link>

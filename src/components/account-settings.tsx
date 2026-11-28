@@ -2,14 +2,17 @@
 
 import { useActionState } from 'react';
 import { logout, saveDisplayName, savePassword } from '../lib/server/auth-actions';
+import type { Role } from '../lib/server/accounts';
 
-export function AccountSettings({ name }: { name: string }) {
+export function AccountSettings({ name, role }: { name: string; role: Role }) {
   const [nameFeedback, nameAction, namePending] = useActionState(saveDisplayName, null);
   const [passwordError, passwordAction, passwordPending] = useActionState(savePassword, '');
+  const roleField = <input type="hidden" name="role" value={role} />;
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-rows-[auto_1fr] lg:gap-6">
       <form action={nameAction} className="panel space-y-4" aria-labelledby="display-name-title">
+        {roleField}
         <h2 id="display-name-title" className="text-lg font-semibold text-pine lg:text-xl">ชื่อที่แสดง</h2>
         <label className="block text-sm font-semibold">
           ชื่อที่แสดงใหม่
@@ -23,6 +26,7 @@ export function AccountSettings({ name }: { name: string }) {
         </button>
       </form>
       <form action={passwordAction} className="panel space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1" aria-labelledby="password-title">
+        {roleField}
         <h2 id="password-title" className="text-lg font-semibold text-pine lg:text-xl">เปลี่ยนรหัสผ่าน</h2>
         <label className="block text-sm font-semibold">
           รหัสผ่านปัจจุบัน
@@ -49,6 +53,7 @@ export function AccountSettings({ name }: { name: string }) {
         </div>
       </form>
       <form action={logout} className="panel lg:col-start-1 lg:row-start-2">
+        {roleField}
         <button type="submit" className="button-secondary w-full border-tomato/30 text-tomato hover:bg-tomato-soft lg:w-auto">
           ออกจากระบบ
         </button>

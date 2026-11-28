@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { attemptAllowed, authenticateSession, changeDisplayName, changePassword, createAccount, createSession, emailAddress, validEmail, validPassword } from './accounts';
-import { clearSession, currentSessionToken, homeFor, setSession } from './session';
+import { clearSession, currentAccounts, currentSessionToken, homeFor, isRole, setSession } from './session';
 
 const field = (data: FormData, key: string) => {
   const value = data.get(key);
@@ -18,7 +18,7 @@ export async function login(_previous: string, data: FormData): Promise<string> 
   }
   const session = await authenticateSession(email, field(data, 'password'));
   if (!session) return 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
-  await setSession(session.token);
+  await setSession(session.role, session.token);
   redirect(homeFor(session.role));
 }
 
@@ -35,14 +35,19 @@ export async function register(_previous: string, data: FormData): Promise<strin
   }
   const account = await createAccount(email, password, name, role, field(data, 'catalog'));
   if (!account) return 'สมัครบัญชีไม่ได้ หากเคยสมัครด้วยอีเมลนี้แล้ว ให้ลองเข้าสู่ระบบ';
-  await setSession(createSession(account.id));
+  await setSession(account.role, createSession(account.id));
   redirect(homeFor(account.role));
 }
 
 type NameFeedback = { ok: boolean; message: string };
 
+async function roleToken(data: FormData) {
+  const role = field(data, 'role');
+  return isRole(role) ? await currentSessionToken(role) : undefined;
+}
+
 export async function saveDisplayName(_previous: NameFeedback | null, data: FormData): Promise<NameFeedback> {
-  const result = changeDisplayName(await currentSessionToken(), field(data, 'name'));
+  const result = changeDisplayName(await roleToken(data), field(data, 'name'));
   if (result === 'signed-out') redirect('/login/');
   if (result === 'invalid') return { ok: false, message: 'ใช้ชื่อ 1–80 ตัวอักษรและหลีกเลี่ยงอักขระควบคุม' };
   revalidatePath('/settings/');
@@ -50,7 +55,8 @@ export async function saveDisplayName(_previous: NameFeedback | null, data: Form
 }
 
 export async function savePassword(_previous: string, data: FormData): Promise<string> {
-  const token = await currentSessionToken();
+  const role = field(data, 'role');
+  const token = await roleToken(data);
   if (!token) redirect('/login/');
   const next = field(data, 'newPassword');
   if (next !== field(data, 'confirmPassword')) return 'รหัสผ่านใหม่ทั้งสองช่องต้องตรงกัน';
@@ -61,12 +67,19 @@ export async function savePassword(_previous: string, data: FormData): Promise<s
     case 'incorrect': return 'รหัสผ่านปัจจุบันไม่ถูกต้อง';
     case 'limited': return 'ลองรหัสผ่านหลายครั้งแล้ว กรุณาลองใหม่ภายหลัง';
     case 'saved':
-      await clearSession();
-      redirect('/login/');
+      if (isRole(role)) await clearSession(role);
+      redirect((await otherHome(role)) ?? '/login/');
   }
 }
 
-export async function logout() {
-  await clearSession();
-  redirect('/login/');
+async function otherHome(signedOut: string) {
+  const account = (await currentAccounts()).find((row) => row.role !== signedOut);
+  return account ? homeFor(account.role) : null;
+}
+
+export async function logout(data: FormData) {
+  const role = field(data, 'role');
+  const next = await otherHome(role);
+  if (isRole(role)) await clearSession(role);
+  redirect(next ?? '/login/');
 }

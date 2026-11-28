@@ -1,11 +1,24 @@
 import { NextResponse } from 'next/server';
-import { currentAccount } from '../../../lib/server/session';
+import { currentAccounts } from '../../../lib/server/session';
+import type { Account } from '../../../lib/server/accounts';
 import { listOrders, placePurchase, setOrderLineStatus } from '../../../lib/server/purchases';
 
 const options = { 'Cache-Control': 'private, no-store' };
 
 function json(data: unknown, status = 200) {
   return NextResponse.json(data, { status, headers: options });
+}
+
+// The header names the account so each role's independent session resolves to its own cookie.
+async function requestAccount(request: Request): Promise<{ account: Account } | { status: 401 | 409 }> {
+  const accounts = await currentAccounts();
+  const account = accounts.find((row) => row.id === request.headers.get('x-kaad-account'));
+  if (account) return { account };
+  return accounts.length ? { status: 409 } : { status: 401 };
+}
+
+function unauthorized(status: 401 | 409) {
+  return status === 401 ? json({ error: 'กรุณาเข้าสู่ระบบ' }, 401) : json({ error: 'บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าใหม่' }, 409);
 }
 
 function sameOrigin(request: Request) {
@@ -17,17 +30,16 @@ function sameOrigin(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const account = await currentAccount();
-  if (!account) return json({ error: 'กรุณาเข้าสู่ระบบ' }, 401);
-  if (request.headers.get('x-kaad-account') !== account.id) return json({ error: 'บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าใหม่' }, 409);
-  return json({ orders: listOrders(account) });
+  const auth = await requestAccount(request);
+  if ('status' in auth) return unauthorized(auth.status);
+  return json({ orders: listOrders(auth.account) });
 }
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return json({ error: 'คำขอไม่ถูกต้อง' }, 403);
-  const account = await currentAccount();
-  if (!account) return json({ error: 'กรุณาเข้าสู่ระบบ' }, 401);
-  if (request.headers.get('x-kaad-account') !== account.id) return json({ error: 'บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าใหม่' }, 409);
+  const auth = await requestAccount(request);
+  if ('status' in auth) return unauthorized(auth.status);
+  const account = auth.account;
   if (account.role === 'seller') return json({ error: 'บัญชีนี้ส่งออเดอร์ไม่ได้' }, 403);
   if (Number(request.headers.get('content-length')) > 16_000) return json({ error: 'ข้อมูลออเดอร์ยาวเกินกำหนด' }, 413);
   let payload: unknown;
@@ -43,9 +55,9 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   if (!sameOrigin(request)) return json({ error: 'คำขอไม่ถูกต้อง' }, 403);
-  const account = await currentAccount();
-  if (!account) return json({ error: 'กรุณาเข้าสู่ระบบ' }, 401);
-  if (request.headers.get('x-kaad-account') !== account.id) return json({ error: 'บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าใหม่' }, 409);
+  const auth = await requestAccount(request);
+  if ('status' in auth) return unauthorized(auth.status);
+  const account = auth.account;
   if (account.role !== 'seller') return json({ error: 'บัญชีนี้หยิบออเดอร์ไม่ได้' }, 403);
   const id = new URL(request.url).searchParams.get('id');
   let payload: unknown;
