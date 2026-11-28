@@ -28,6 +28,7 @@ blocked-by: []
 - `scripts/merge_data.py` rebuilds the merge; stdlib only.
 - Caveats: national online prices, not a Chiang Mai postcode quote; some Big C lines are a 1 kg price basis, not fixed packs; lime weight assumed 45 g; Big C mackerel is cooked and excluded; market rows are a benchmark, not an orderable shop.
 - Demo check: ฿700 / 7 days / 2 people is reachable at ~฿690 with 6 items and large pack surplus (5 kg rice, 3 L oil, 30 eggs). More variety pushes the basket over ฿700. This is the budget-first story.
+- **Superseded 2026-11-28.** The team dropped Big C/Makro for local Chiang Mai markets (see T04 Revision). The nutrition data stays valid. The orderable shop rows do not. Re-base in T14.
 
 ## Assets
 
