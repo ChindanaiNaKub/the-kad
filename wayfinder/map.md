@@ -29,6 +29,7 @@
 - [T06 — Impact metric and pitch plan](tickets/T06-impact-pitch-plan.md): ประหยัดเทียบร้านเดียว + user test 3 คน; พิตช์ 7:00; ซ้อม 2 รอบ.
 - [T07 — PCO price transcription](tickets/T07-pco-transcription.md): 40 รายการจากภาพ 28 ส.ค. 2569, แปลงเป็น CSV พร้อม source/date.
 - [T08 — Price and nutrition dataset](tickets/T08-price-and-nutrition-dataset.md): 42 วัตถุดิบ, 55 ข้อเสนอที่สั่งได้ + 25 ราคาตลาด benchmark; ตะกร้า 6 รายการฐาน ~฿690 → รวม 5% เกิน ฿700 ต้องตัด ~฿25.
+- [T09 — Solver and five modes](tickets/T09-solver-five-modes.md): engine เดียวแบบ beam search  deterministic, 48–84 ms; demo ฿700 ได้ตะกร้าเข้าช่วง ฿554.40 (Big C, 5 ชนิด); ครบ 5 โหมด + 12 tests.
 
 ## Not yet specified
 
