@@ -2,8 +2,8 @@
 id: T10
 title: "Customer UI"
 type: task
-status: open
-assignee: agent
+status: closed
+assignee: prab
 blocked-by: [T09]
 ---
 
@@ -20,3 +20,12 @@ blocked-by: [T09]
 - เดโม job เดินครบใน <= 60 วินาที.
 - ไม่มีข้อความ "ปลอดภัยสำหรับผู้แพ้".
 - ใช้งานได้บนจอ 390px.
+
+## Resolution
+
+- ส่งมอบ: `index.html`, `src/main.ts`, `src/styles.css` (vanilla TS + Vite, ไม่เพิ่ม dependency).
+- ตรวจแล้วด้วยเบราว์เซอร์จริง: เดโม job ฿700/7 วัน/2 คน/ไม่กินถั่ว → Big C ฿554.40, พลังงาน 1,852 kcal, โปรตีน 66 ก.; ครบ 5 โหมด; งบ ฿250 แสดงสถานะ "ขาด 21 ก. โปรตีน" + badge เกินงบ; จอ 390px ไม่ล้น.
+- ราคาทุกจุดมีร้าน + วันที่; ราคาตลาดแสดงคู่กับวันที่ 28 ส.ค. 2569 และมี notice ว่า benchmark ไม่ใช่ร้านที่สั่งได้.
+- ปุ่ม "ตรวจตะกร้าก่อนส่ง" เปิดหน้าจอยืนยัน (ภาพ Safety Slide) → เขียนออเดอร์ลง `localStorage["the-kad:order"]`; T11 อ่านค่านี้.
+- ยังไม่ทำ: หน้า route ร้าน (`#/shop`) — T11; impact scenarios — T12.
+
