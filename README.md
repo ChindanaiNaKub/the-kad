@@ -23,7 +23,10 @@
 - ✅ วางแผนและ decision tickets: [`wayfinder/map.md`](wayfinder/map.md)
 - ✅ ข้อมูลราคาและโภชนาการ: [`data/offers.csv`](data/offers.csv)
 - ✅ สคริปต์ merge ข้อมูล: [`scripts/merge_data.py`](scripts/merge_data.py)
-- ⬜ แอป (solver, UI ลูกค้า, shop inbox, pitch) — เริ่มที่ T09
+- ✅ Solver 5 โหมด + หน้าจอลูกค้า: [`src/`](src)
+- ⬜ หน้าจอร้าน, สไลด์, user test — T11–T13
+
+เปิดแอป: `npm run dev` (http://localhost:5173)
 
 ## โครงสร้าง
 
@@ -34,6 +37,11 @@ data/
   retail-offers.csv  ราคา Big C / Makro 60 แถว
   nutrition.csv      พลังงาน/โปรตีน/edible yield 42 รายการ
   offers.csv         ข้อมูลรวมที่แอปใช้
+src/
+  main.ts            หน้าจอลูกค้า + หน้าจอยืนยันก่อนส่ง
+  solver.ts          engine 5 โหมด (deterministic)
+  data.ts            parse offers.csv
+  styles.css         ธีมและ layout (mobile-first)
 research/            แหล่งข้อมูลและข้อจำกัด
 scripts/             merge_data.py (Python 3, stdlib only)
 wayfinder/           แผนที่ + tickets

@@ -30,13 +30,12 @@
 - [T07 — PCO price transcription](tickets/T07-pco-transcription.md): 40 รายการจากภาพ 28 ส.ค. 2569, แปลงเป็น CSV พร้อม source/date.
 - [T08 — Price and nutrition dataset](tickets/T08-price-and-nutrition-dataset.md): 42 วัตถุดิบ, 55 ข้อเสนอที่สั่งได้ + 25 ราคาตลาด benchmark; ตะกร้า 6 รายการฐาน ~฿690 → รวม 5% เกิน ฿700 ต้องตัด ~฿25.
 - [T09 — Solver and five modes](tickets/T09-solver-five-modes.md): engine เดียวแบบ beam search  deterministic, 48–84 ms; demo ฿700 ได้ตะกร้าเข้าช่วง ฿554.40 (Big C, 5 ชนิด); ครบ 5 โหมด + 12 tests.
+- [T10 — Customer UI](tickets/T10-customer-ui.md): SPA vanilla TS; ฟอร์มงบ/วัน/คน/อาหารที่ไม่รับ + 5 โหมด; การ์ดวัตถุดิบพร้อมส่วนเกิน, แถบโภชนาการ, ตารางเทียบร้าน, หน้าจอยืนยันก่อนส่ง → `localStorage["the-kad:order"]`; ทดสอบบน 390px.
 
 ## Not yet specified
 
 - 5 ซีนาริโอที่จะใช้คำนวณตัวเลข "ประหยัดกี่เปอร์เซ็นต์" — dataset พร้อมแล้ว, ยังไม่ได้เลือกร้าน/งบ.
-- วิธีแสดง "ราคาตลาดเก่า 3 เดือน" ใน UI โดยไม่ทำให้ดูไม่น่าเชื่อถือ.
 - ชุด 6-8 รายการที่จะโชว์ pack surplus โดยไม่ดูตะกร้าโล่ง.
-- วิธีอธิบายว่าตลาดเป็น benchmark ไม่ใช่ร้านที่สั่งได้.
 - 3 user test วัดอะไร: เวลาถึงตะกร้า, ความเข้าใจช่วงโภชนาการ, หรือ willingness to pay.
 
 ## Out of scope
