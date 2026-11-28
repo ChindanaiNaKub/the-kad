@@ -1,6 +1,6 @@
 # Source audit
 
-## สิ่งที่มีจริง ณ 28 พ.ย. 2026
+## สถานะก่อนเริ่มสร้างแอป ณ 28 พ.ย. 2026
 
 | ตำแหน่ง | ผลการตรวจ |
 |---|---|
@@ -38,4 +38,4 @@
 | category `seasoning` ไม่มี daily cap ใน T03 | ต้องตัดสินขอบเขตก่อนให้ solver เติมเอง ไม่ใช้เกลือ/น้ำตาล/ซอสเป็นทางลัด |
 | T08 เคยขอ `data/SOURCES.md` | ไฟล์จริงแยก `retail-sources.md` และ `nutrition-sources.md`; ลิงก์ไฟล์จริง |
 
-งานนี้จัดทำเอกสาร ไม่ได้แก้ algorithm, dataset หรือพิสูจน์ feasibility ของเดโม ฿700
+สำหรับแอปที่เพิ่มหลังการ audit ดู [architecture](architecture.md) และ [testing](testing.md)

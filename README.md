@@ -23,13 +23,25 @@
 - ✅ วางแผนและ decision tickets: [`wayfinder/map.md`](wayfinder/map.md)
 - ✅ ข้อมูลราคาและโภชนาการ: [`data/offers.csv`](data/offers.csv)
 - ✅ สคริปต์ merge ข้อมูล: [`scripts/merge_data.py`](scripts/merge_data.py)
-- ⬜ แอป (solver, UI ลูกค้า, shop inbox, pitch) — เริ่มที่ T09
+- 🟡 แอปเดโมมี solver 5 โหมด หน้าครัวเรือน และ inbox ร้านแล้ว ตรวจสถานะ build และ browser ใน [docs/testing.md](docs/testing.md)
+- ⬜ Pitch และการซ้อมตาม T12–T13
 
 ## แนวทางพัฒนา
 
-แอปใช้ **Next.js + TypeScript + Tailwind CSS** เป็นหลัก และ **ห้ามเขียน inline CSS** ใช้ skills ได้ตามความจำเป็น ปัจจุบันยังไม่ได้ scaffold แอป
+แอปใช้ **Next.js + TypeScript + Tailwind CSS** เป็นหลัก และ **ห้ามเขียน inline CSS** ทุกหน้าต้อง **100% responsive** ใช้ skills ได้ตามความจำเป็น
 
 อ่านกฎใน [`AGENTS.md`](AGENTS.md) และ [`CLAUDE.md`](CLAUDE.md); เอกสารเฉพาะทางและผลวิเคราะห์ source อยู่ที่ [`docs/README.md`](docs/README.md)
+
+## เริ่มใช้งาน
+
+ต้องมี Node.js 22.18 ขึ้นไป, npm และ Python 3
+
+```bash
+npm install
+npm run dev
+```
+
+เปิด [หน้าครัวเรือน](http://localhost:3000/) และ [หน้าร้าน](http://localhost:3000/shop/) ในสองแท็บ เบราว์เซอร์ซิงก์ออเดอร์ตาม origin เดียวกัน ส่วน `npm run build` ตั้งค่าให้ส่งออก static files ใน `out/`
 
 ## โครงสร้าง
 
@@ -42,7 +54,9 @@ data/
   offers.csv         ข้อมูลรวมที่แอปใช้
 docs/                architecture, UI, data, solver, pricing, orders, testing และ source audit
 research/            แหล่งข้อมูลและข้อจำกัด
-scripts/             merge_data.py (Python 3, stdlib only)
+scripts/             รวม CSV และเตรียมข้อมูลสำหรับแอป
+src/                 Next.js routes, UI, solver, pricing, และ browser storage
+tests/               domain และ order storage tests
 wayfinder/           แผนที่ + tickets
 GLOSSARY.md          คำศัพท์ของโดเมน
 ```
@@ -67,7 +81,7 @@ python3 scripts/merge_data.py
 
 - ลูกค้าจ่าย **5% ของยอดสินค้า** ไม่มีเพดาน เช่น หมู ฿200 → ลูกค้าเห็น ฿210
 - ร้านได้ราคาสินค้าฐานเต็ม; แพลตฟอร์มเก็บ 5%
-- งบที่ผู้ใช้ใส่คือยอดรวมค่าบริการ
+- งบที่ครัวเรือนใส่รวมสินค้าฐาน ค่าบริการ และค่าส่ง
 - ค่าส่งเป็นค่าประมาณจาก Grab Express และติดป้ายชัด
 
 ## ข้อจำกัดที่ต้องพูดตรง ๆ

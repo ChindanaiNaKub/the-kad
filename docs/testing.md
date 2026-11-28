@@ -1,14 +1,23 @@
 # Verification and handoff
 
-## คำสั่งที่มีจริงวันนี้
+## คำสั่งตรวจ
 
 ```bash
-python3 scripts/merge_data.py
+npm install
+npm test
+npm run lint
+npm run typecheck
+npm run build
 git diff --check
-git diff -- data/offers.csv
 ```
 
-คำสั่งแรกเขียน `offers.csv` ใหม่ ควรตรวจ working tree ก่อนรัน หรือ copy input ไป temp directory เมื่อทดสอบแบบไม่เปลี่ยนไฟล์จริง ไม่มี npm scripts หรือ test runner ใน snapshot นี้ หลัง scaffold ต้องเพิ่มและบันทึกคำสั่ง lint/typecheck/test/build ที่ใช้ได้จริงพร้อม lockfile
+`npm test` ใช้ Node.js 22.18 ขึ้นไป และเตรียม JSON จาก `offers.csv` ด้วย Python 3 ก่อนรันทดสอบ ส่วน lint, typecheck และ build ต้องติดตั้ง dependencies สำเร็จก่อน
+
+## สถานะการตรวจแอปเดโม
+
+- `npm test` ผ่าน 11 กรณี ครอบคลุมทั้ง 5 โหมด การคิดเงิน การกรอง และการบันทึกสถานะออเดอร์ด้วย storage จำลอง
+- ยังตรวจ Next.js build, lint, viewport จริง และสองแท็บจริงไม่ได้ เพราะ environment นี้ resolve npm registry ไม่สำเร็จและไม่มี Next.js/Tailwind ใน cache จึงยังสร้าง `package-lock.json` จากการติดตั้งไม่ได้
+- TypeScript ตรวจเบื้องต้นผ่านด้วย TypeScript 5.9.3 และ React types ใน cache โดยใช้ Next.js declarations ชั่วคราว การตรวจนี้ใช้แทน typecheck จาก dependencies จริงไม่ได้
 
 ## เมื่อเปลี่ยนข้อมูลหรือสคริปต์
 
@@ -34,7 +43,7 @@ git diff -- data/offers.csv
 
 ## เมื่อมี UI และ order flow
 
-- ตรวจ viewport 390px, keyboard, labels, focus, source/date และการสื่อสาร benchmark
+- ตรวจทั้งสอง route ที่ 320, 390, 768, 1024, 1440 px และซูม 200% ให้ฟอร์ม ผลลัพธ์ รายการ และ dialog ใช้งานได้โดยหน้าไม่ล้นแนวนอน ตรวจ keyboard, labels, focus, source/date และราคา benchmark
 - ตรวจไม่มี style prop/style attribute หรือการเขียน inline style ผ่าน DOM ใน source ที่เพิ่ม รวม dependencies ที่ส่ง style ออกมา
 - ส่งออเดอร์ → แท็บร้านเห็น → รับ → แท็บครัวเรือนอัปเดต ตรวจทั้งแท็บต้นทางและแท็บอื่น
 - reload, storage เสีย/ปิด, double submit และเปลี่ยนตะกร้าหลังส่ง ไม่ทำให้ออเดอร์เก่าผิด

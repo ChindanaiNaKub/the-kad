@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Noto Sans Thai", "Leelawadee UI", "Tahoma", system-ui, sans-serif;
+  --color-ink: #192b22;
+  --color-muted: #4e6156;
+  --color-forest: #194b36;
+  --color-pine: #133b2d;
+  --color-leaf: #e2f1d9;
+  --color-canvas: #f5f6f1;
+  --color-line: #dce4da;
+}
+
+@layer base {
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+
+  button:not(:disabled), summary, label:has(input[type="checkbox"]), label:has(input[type="radio"]) {
+    @apply cursor-pointer;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-4 outline-forest;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply min-w-0 rounded-3xl border border-line bg-white p-4 shadow-[0_4px_20px_#15372808] sm:p-6;
+  }
+
+  .field {
+    @apply min-h-11 w-full min-w-0 rounded-xl border border-line bg-canvas px-3 py-2 text-base text-ink;
+  }
+
+  .button-primary {
+    @apply inline-flex min-h-11 items-center justify-center rounded-xl bg-forest px-4 py-2.5 text-center font-semibold text-white hover:bg-pine disabled:opacity-50;
+  }
+
+  .button-secondary {
+    @apply inline-flex min-h-11 items-center justify-center rounded-xl border border-line bg-white px-4 py-2.5 text-center font-semibold text-forest hover:bg-leaf;
+  }
+
+  .plain-dialog {
+    @apply fixed inset-0 m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_2rem)] max-w-xl overflow-y-auto rounded-3xl border border-line bg-white p-5 text-ink shadow-2xl sm:p-7;
+  }
+
+  .plain-dialog::backdrop {
+    background: #133b2d99;
+  }
+
+  /* Native meters use custom styling without page-dependent CSS declarations. */
+  meter {
+    @apply block h-3 w-full;
+  }
+
+  meter::-webkit-meter-bar { background: #e4ece3; border: 0; }
+  meter::-webkit-meter-optimum-value { background: #40865d; }
+  meter::-webkit-meter-suboptimum-value, meter::-webkit-meter-even-less-good-value { background: #a76820; }
+  meter::-moz-meter-bar { background: #40865d; border-radius: 999px; }
+}

@@ -16,7 +16,7 @@
 - ห้ามพูด "ปลอดภัยสำหรับผู้แพ้". เป้าโภชนาการ = พลังงาน + โปรตีน เป็นช่วง. ไม่ให้คำแนะนำทางการแพทย์.
 - Track: **Smart Business**. ร้านขายของสดเป็นผู้ใช้ธุรกิจ; ครัวเรือนเป็นแหล่งดีมานด์. เดโมเริ่มที่ร้านและจบที่ใบเตรียมของ.
 - รายได้: **ลูกค้าจ่าย 5% ของค่าสินค้า** (เช่น ฿200 → ฿210), ไม่มีเพดาน. ร้านได้รับราคาฐาน; แพลตฟอร์มเก็บค่าบริการ. แสดงราคารวมทุกจุด.
-- Stack (อัปเดตตามผู้ใช้ 28 พ.ย. 2026): **Next.js App Router + TypeScript + Tailwind CSS**, 2 routes (ครัวเรือน/ร้าน), shared state ด้วย localStorage, solver deterministic, ไม่มี backend. **ห้าม inline CSS**; ใช้ skills ได้ตามความจำเป็น. รายละเอียดอยู่ใน [`../docs/architecture.md`](../docs/architecture.md).
+- Stack (อัปเดตตามผู้ใช้ 28 พ.ย. 2026): **Next.js App Router + TypeScript + Tailwind CSS**, 2 routes (ครัวเรือน/ร้าน), shared state ด้วย localStorage, solver deterministic, ไม่มี backend. **ห้าม inline CSS**, **100% responsive ทุกหน้า** และใช้ skills ได้ตามความจำเป็น. รายละเอียดอยู่ใน [`../docs/architecture.md`](../docs/architecture.md).
 - Tracker: local markdown. Ticket files อยู่ใน `wayfinder/tickets/`. `blocked-by` ใน frontmatter. Frontier = ticket ที่ `status: open` และ blockers ปิดหมด.
 
 ## Decisions so far
@@ -31,6 +31,12 @@
 - [T06 — Impact metric and pitch plan](tickets/T06-impact-pitch-plan.md): ประหยัดเทียบร้านเดียว + user test 3 คน; พิตช์ 7:00; ซ้อม 2 รอบ.
 - [T07 — PCO price transcription](tickets/T07-pco-transcription.md): 40 รายการจากภาพ 28 ส.ค. 2569, แปลงเป็น CSV พร้อม source/date.
 - [T08 — Price and nutrition dataset](tickets/T08-price-and-nutrition-dataset.md): 42 วัตถุดิบ, 55 ข้อเสนอที่สั่งได้ + 25 ราคาตลาด benchmark; ตะกร้า 6 รายการฐาน ~฿690 → รวม 5% เกิน ฿700 ต้องตัด ~฿25.
+
+## สถานะ implementation
+
+- T09–T11 มี source แล้วสำหรับ solver 5 โหมด หน้าครัวเรือน และหน้าร้านพร้อม order snapshot
+- เดโม ฿700 ในโหมดตั้งงบก่อนมีผลภายในงบ โหมดตั้งเป้าก่อนรายงานงบไม่พอเมื่อผลที่เข้าเป้าเกินงบ
+- เกณฑ์ปิดงานยังรวม build จริง การตรวจบนหลาย viewport และ flow สองแท็บ ดู [testing](../docs/testing.md)
 
 ## Not yet specified
 

@@ -1,6 +1,6 @@
 # Orders and browser state
 
-ยังไม่มี implementation ข้อกำหนดอิง T05/T11 ใช้สอง route ในแอปเดียวและ browser origin เดียว ไม่มี backend
+แอปอิง T05/T11 ใช้สอง route ใน browser origin เดียว และเก็บออเดอร์ใน `src/lib/storage/orders.ts`
 
 ## Flow
 
@@ -10,7 +10,7 @@
 4. หน้าร้านเห็นใน inbox เปิดใบเตรียมของแล้วกดรับ
 5. หน้าครัวเรือนเห็นสถานะร้านรับออเดอร์แล้ว
 
-สถานะขั้นต่ำเสนอ: submitted → accepted ตะกร้าที่ยังแก้ไม่ใช่ออเดอร์ อย่าให้การแก้ตะกร้าหรือคำนวณใหม่เปลี่ยน order snapshot ที่ส่งแล้ว ป้องกัน double submit/รับซ้ำด้วย ID และการอัปเดตแบบ idempotent
+สถานะออเดอร์เดินจาก `submitted` ไป `accepted` ตะกร้าที่ยังแก้ไม่ใช่ออเดอร์ อย่าให้การแก้ตะกร้าหรือคำนวณใหม่เปลี่ยน order snapshot ที่ส่งแล้ว ป้องกัน double submit/รับซ้ำด้วย ID และการอัปเดตแบบ idempotent
 
 ## localStorage adapter
 
@@ -19,7 +19,7 @@
 - `storage` event แจ้งแท็บอื่นที่ใช้ origin เดียวกัน ไม่แจ้งแท็บที่เขียน ต้องอัปเดต local state ของแท็บต้นทางเองด้วย
 - subscribe/unsubscribe ให้ครบ อย่าลงทะเบียน event listeners ซ้ำเมื่อ render
 - ข้อมูลอยู่ใน browser/profile เดียว ไม่ sync ข้ามเครื่อง localStorage ไม่มีธุรกรรมหลายแท็บ; อธิบายขอบเขตเดโม และอ่านสถานะล่าสุดก่อนบันทึก
-- เก็บเฉพาะงบ วัน คน exclusions ตะกร้า และออเดอร์เดโม ไม่เพิ่มชื่อ เบอร์โทร address หรือข้อมูลจ่ายเงินเพื่อให้ flow ดูสมจริง
+- เก็บ order snapshot แยกหนึ่ง key ต่อ ID ข้อมูลในฟอร์มยังเป็นสถานะชั่วคราวของหน้าครัวเรือน
 - ถ้ามีปุ่ม reset demo ให้ลบเฉพาะ keys ของโปรเจค ห้าม `localStorage.clear()`
 
 ## ใบเตรียมของ
