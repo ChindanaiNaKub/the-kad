@@ -45,20 +45,26 @@ function NutritionMeter({ label, unit, value, min, max }: { label: string; unit:
 function IngredientLines({ basket, mode }: { basket: Basket; mode: Mode }) {
   const displayed = lineTotals(basket.lines, basket.totals);
   return (
-    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <ul className="divide-y divide-line">
       {basket.lines.map((line, index) => {
         const benchmark = market.get(line.offer.id);
         return (
-          <li key={line.offer.id} className="min-w-0 rounded-2xl border border-line p-3.5">
-            <div className="flex flex-wrap justify-between gap-x-3">
-              <h4 className="font-bold">{line.offer.name}</h4>
-              <p className="font-bold text-forest tabular-nums">{money(displayed[index])}</p>
-            </div>
-            <p className="mt-1 text-sm text-muted">ซื้อ {number(line.purchasedGrams)} ก. · {line.packs === null ? 'ขายตามน้ำหนัก' : `${number(line.packs)} แพ็ก`} · กินได้ตามแผน {number(line.edibleGrams)} ก.</p>
-            {line.surplusGrams > 0 && <p className="mt-1 text-sm text-muted">ส่วนเกิน {number(line.surplusGrams)} ก. · ต้นทุนส่วนเกินประมาณ {money(Math.round(line.surplusCost * 1.05))}</p>}
-            <p className="mt-1 text-sm text-muted">{lineReason(line, mode)}</p>
-            <p className="mt-2 text-sm">{money(Math.round(line.offer.unitPrice * 1.05))} / 100 ก. ส่วนที่กินได้ · <PriceSource offer={line.offer} /></p>
-            {benchmark && <p className="mt-1 text-sm text-muted">ตลาดอ้างอิง {money(benchmark.unitPrice)} / 100 ก. · <PriceSource offer={benchmark} /></p>}
+          <li key={line.offer.id}>
+            <details className="group">
+              <summary className="disclosure flex items-center gap-3 py-3">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-base font-bold text-ink">{line.offer.name}</span>
+                  <span className="mt-0.5 block font-medium text-muted">{number(line.purchasedGrams)} ก. · {line.packs === null ? 'ขายตามน้ำหนัก' : `${number(line.packs)} แพ็ก`}</span>
+                </span>
+                <span className="shrink-0 text-base font-bold text-pine tabular-nums">{money(displayed[index])}</span>
+              </summary>
+              <div className="mb-3 rounded-xl bg-canvas px-3 py-2 text-sm text-muted">
+                <p>ส่วนที่กินได้ตามแผน {number(line.edibleGrams)} ก. · {lineReason(line, mode)}</p>
+                {line.surplusGrams > 0 && <p className="mt-1">ส่วนเกิน {number(line.surplusGrams)} ก. · ต้นทุนส่วนเกินประมาณ {money(Math.round(line.surplusCost * 1.05))}</p>}
+                <p className="mt-1">{money(Math.round(line.offer.unitPrice * 1.05))} / 100 ก. ส่วนที่กินได้ · <PriceSource offer={line.offer} /></p>
+                {benchmark && <p>ตลาดอ้างอิง {money(benchmark.unitPrice)} / 100 ก. · <PriceSource offer={benchmark} /></p>}
+              </div>
+            </details>
           </li>
         );
       })}
@@ -73,58 +79,78 @@ function Results({ result, input, selectedShop, onSelect, onReview }: {
   const onBudget = basket && basket.totals.total <= input.budget;
   const canSubmit = basket && onBudget && !basket.violations.length && (input.mode !== 'target' || basket.inTarget);
   const status = basket && !basket.violations.length
-    ? !onBudget ? 'งบไม่พอสำหรับร้านนี้' : basket.inTarget ? 'ตะกร้าอยู่ในงบและผ่านช่วงเป้าหมาย' : 'ตะกร้าอยู่ในงบ แต่โภชนาการอยู่นอกช่วงเป้าหมาย'
+    ? !onBudget ? 'งบไม่พอสำหรับร้านนี้' : basket.inTarget ? 'อยู่ในงบและผ่านเป้าโภชนาการ' : 'อยู่ในงบ แต่โภชนาการอยู่นอกช่วงเป้า'
     : result.message;
+  const statusTone = basket?.inTarget && canSubmit ? 'bg-leaf text-pine'
+    : result.status === 'over-budget' || (basket && !onBudget) ? 'bg-tomato-soft text-tomato' : 'bg-canvas text-ink';
   const referenceTotal = result.comparisons.find((row) => row.basket)?.basket?.totals.total;
+
   return (
-    <section className="panel self-start" aria-labelledby="results-title">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 id="results-title" className="text-2xl font-bold">ผลตะกร้า</h2><p className="mt-1 text-sm text-muted">{MODES.find((mode) => mode.id === input.mode)?.label} · {number(input.days)} วัน · {number(input.people)} คน</p></div>
-        {basket && <div className="rounded-2xl bg-leaf px-4 py-2 text-pine"><p className="text-sm">{basket.shop} · ยอดรวม</p><p className="text-2xl font-bold tabular-nums">{money(basket.totals.total)}</p></div>}
+    <section className="panel" aria-labelledby="results-title">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div>
+          <h2 id="results-title" className="text-2xl font-bold text-pine">ตะกร้าของคุณ</h2>
+          <p className="mt-1 text-sm text-muted">{MODES.find((mode) => mode.id === input.mode)?.label} · {number(input.days)} วัน · {number(input.people)} คน</p>
+        </div>
+        {basket && <span className="rounded-full bg-leaf px-3 py-1.5 text-sm font-semibold text-pine">{basket.shop}</span>}
       </div>
-      <div role="status" className={`mt-4 rounded-xl px-4 py-3 text-sm font-medium ${basket?.inTarget && canSubmit ? 'bg-leaf text-pine' : 'bg-amber-50 text-amber-950'}`}>
-        <p>{status}</p>
-        {result.extraForTarget !== undefined && <p className="mt-1">จากตะกร้าที่ระบบค้นพบ ต้องเพิ่มงบประมาณ {money(result.extraForTarget)} เพื่อเข้าช่วงเป้าหมาย</p>}
-        {basket?.violations.map((violation) => <p key={violation}>{violation}</p>)}
+      <div role="status" className={`mt-4 rounded-xl px-3 py-2.5 text-sm ${statusTone}`}>
+        <p className="font-semibold">{status}</p>
+        {result.extraForTarget !== undefined && <p className="mt-1">เพิ่มงบประมาณ {money(result.extraForTarget)} เพื่อเข้าช่วงเป้าตามตะกร้าที่ระบบพบ</p>}
+        {basket?.violations.map((violation) => <p className="mt-1" key={violation}>{violation}</p>)}
       </div>
       {basket && (
-        <>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <NutritionMeter label="พลังงาน" unit="kcal" value={basket.energy} min={result.targets.energyMin} max={result.targets.energyMax} />
-            <NutritionMeter label="โปรตีน" unit="ก." value={basket.protein} min={result.targets.proteinMin} max={result.targets.proteinMax} />
+        <div className="mt-4 rounded-2xl border border-line bg-canvas p-3 sm:p-4">
+          <div className="grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <div>
+              <p className="text-sm text-muted">ยอดรวม · {fulfillmentLabel(input.fulfillment)}</p>
+              <p className="text-2xl font-bold text-pine tabular-nums">{money(basket.totals.total)}</p>
+            </div>
+            <button type="button" disabled={!canSubmit} className="checkout-button" onClick={() => onReview(basket)}>ตรวจและส่งออเดอร์</button>
           </div>
-          <div className="mt-6">
-            <h3 className="text-lg font-bold">วัตถุดิบในตะกร้า · {number(basket.lines.length)} ชนิด</h3>
-            <p className="mt-1 mb-3 text-sm text-muted">ราคาสินค้ารวมค่าบริการ 5% แล้ว ตัวเลขตลาดอ้างอิงใช้เทียบราคาเท่านั้น</p>
-            <IngredientLines basket={basket} mode={input.mode} />
-          </div>
-        </>
+          <details className="mt-2 border-t border-line">
+            <summary className="disclosure flex items-center justify-between gap-3">ดูรายละเอียดราคา</summary>
+            <div className="pb-1"><TotalsBreakdown totals={basket.totals} /></div>
+          </details>
+        </div>
       )}
       {result.comparisons.length > 0 && (
-        <div className="mt-6">
-          <h3 className="text-lg font-bold">เทียบร้านด้วยตะกร้าเดียวกัน</h3>
-          <p className="mt-1 mb-3 text-sm text-muted">ราคาจากร้านออนไลน์ระดับประเทศ ยังไม่ได้ยืนยันสาขาหรือสต็อกในเชียงใหม่</p>
-          <ul className="grid gap-3 sm:grid-cols-2" aria-label="ราคาเปรียบเทียบแต่ละร้าน">
+        <div className="mt-5">
+          <h3 className="text-lg font-bold text-pine">เทียบร้าน</h3>
+          <p className="mt-1 mb-3 text-sm text-muted">เทียบตะกร้าเดียวกันจากราคาออนไลน์ ยังไม่ได้ยืนยันสต็อกสาขาเชียงใหม่</p>
+          <ul className="grid gap-2 sm:grid-cols-2" aria-label="ราคาเปรียบเทียบแต่ละร้าน">
             {result.comparisons.map((row) => (
-              <li key={row.shop} className={`min-w-0 rounded-2xl border p-4 ${basket?.shop === row.shop ? 'border-forest bg-canvas' : 'border-line'}`}>
-                <div className="flex flex-wrap justify-between gap-x-2"><h4 className="font-bold">{row.shop}</h4>{basket?.shop === row.shop && <span className="text-sm font-semibold text-forest">กำลังดู</span>}</div>
+              <li key={row.shop} className={`min-w-0 rounded-xl border px-3 py-2.5 ${basket?.shop === row.shop ? 'border-forest bg-leaf' : 'border-line'}`}>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                  <h4 className="font-bold">{row.shop}</h4>
+                  {row.basket && <p className="font-bold text-pine tabular-nums">{money(row.basket.totals.total)}</p>}
+                </div>
                 {row.basket && referenceTotal !== undefined ? (
                   <>
-                    <p className="mt-1 text-xl font-bold tabular-nums">{money(row.basket.totals.total)}</p>
-                    <p className="text-sm text-muted">{row.basket.totals.total === referenceTotal ? 'ยอดต่ำสุดในรายการนี้' : `สูงกว่ายอดต่ำสุด ${money(row.basket.totals.total - referenceTotal)}`}</p>
-                    {basket?.shop !== row.shop && <button type="button" className="button-secondary mt-2 text-sm" onClick={() => onSelect(row.shop)}>ดูตะกร้าร้านนี้</button>}
+                    <p className="mt-0.5 text-sm text-muted">{basket?.shop === row.shop ? 'กำลังดู · ' : ''}{row.basket.totals.total === referenceTotal ? 'ยอดต่ำสุด' : `สูงกว่า ${money(row.basket.totals.total - referenceTotal)}`}</p>
+                    {basket?.shop !== row.shop && <button type="button" className="button-secondary mt-2 w-full text-sm" onClick={() => onSelect(row.shop)}>ดูตะกร้าร้านนี้</button>}
                   </>
-                ) : <p className="mt-1 text-sm text-muted">ของไม่ครบ · {row.missing.join(', ')}</p>}
+                ) : <p className="mt-0.5 text-sm text-muted">ของไม่ครบ · {row.missing.join(', ')}</p>}
               </li>
             ))}
           </ul>
         </div>
       )}
       {basket && (
-        <div className="mt-6 grid gap-4 rounded-2xl bg-canvas p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)] lg:items-center">
-          <TotalsBreakdown totals={basket.totals} />
-          <button type="button" disabled={!canSubmit} className="button-primary w-full" onClick={() => onReview(basket)}>ตรวจและส่งออเดอร์</button>
-        </div>
+        <>
+          <div className="mt-5">
+            <h3 className="mb-2 text-lg font-bold text-pine">โภชนาการ</h3>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <NutritionMeter label="พลังงาน" unit="kcal" value={basket.energy} min={result.targets.energyMin} max={result.targets.energyMax} />
+              <NutritionMeter label="โปรตีน" unit="ก." value={basket.protein} min={result.targets.proteinMin} max={result.targets.proteinMax} />
+            </div>
+          </div>
+          <div className="mt-5">
+            <h3 className="text-lg font-bold text-pine">วัตถุดิบ · {number(basket.lines.length)} ชนิด</h3>
+            <p className="mt-1 mb-1 text-sm text-muted">ราคารวมค่าบริการ 5% แล้ว เปิดแต่ละรายการเพื่อดูส่วนเกินและแหล่งราคา</p>
+            <IngredientLines basket={basket} mode={input.mode} />
+          </div>
+        </>
       )}
     </section>
   );
@@ -188,24 +214,24 @@ export function Household() {
 
   return (
     <>
-      <div className="mb-6 overflow-hidden rounded-3xl bg-forest px-5 py-6 text-white sm:px-8 sm:py-8">
-        <h1 className="text-3xl leading-tight font-bold sm:text-4xl">วางแผนตะกร้าวัตถุดิบ</h1>
-        <p className="mt-2 max-w-2xl text-base text-green-50 sm:text-lg">ตั้งงบให้ครัวเรือน เทียบราคาตามแพ็กจริง แล้วส่งใบเตรียมของให้ร้านในเดโม</p>
+      <div className="market-hero market-hero--basket mb-4 px-4 py-6 text-white sm:mb-5 sm:px-8 sm:py-10">
+        <h1 className="max-w-[20ch] text-3xl leading-tight font-bold sm:text-4xl">จัดตะกร้าของสด<br />ตามงบของคุณ</h1>
+        <p className="mt-2 max-w-[34ch] text-base text-leaf">เทียบราคาวัตถุดิบ แล้วเลือกรับเองหรือจัดส่ง</p>
       </div>
       {latest && (
         <p role="status" className="mb-5 rounded-2xl border border-line bg-leaf px-4 py-3 text-pine">
           <strong>{latest.status === 'accepted' ? 'ร้านรับออเดอร์แล้ว' : 'ส่งออเดอร์แล้ว · รอร้านรับ'}</strong> · {latest.shop} · {money(latest.totals.total)}
         </p>
       )}
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(20rem,0.75fr)_minmax(0,1.45fr)]">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(20rem,0.82fr)_minmax(0,1.3fr)] lg:gap-5">
         <section className="panel" aria-labelledby="form-title">
-          <h2 id="form-title" className="text-2xl font-bold">จัดตะกร้า</h2>
+          <h2 id="form-title" className="text-2xl font-bold text-pine">ตั้งค่าตะกร้า</h2>
           <form onSubmit={calculate} onChange={() => setDirty(true)}>
-            <fieldset disabled={busy} className="mt-4 min-w-0 space-y-5">
+            <fieldset disabled={busy} className="mt-4 min-w-0 space-y-4">
               <legend className="sr-only">ตั้งค่าตะกร้า</legend>
-              <div className="grid grid-cols-2 gap-3 min-[28rem]:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">
+              <div className="grid grid-cols-2 gap-2 min-[24rem]:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
                 {numericInputs.map(([key, label, min, max, step]) => (
-                  <label key={key} className={`block min-w-0 text-sm font-semibold ${key === 'budget' ? 'col-span-2 min-[28rem]:col-span-1 xl:col-span-2 2xl:col-span-1' : ''}`}>
+                  <label key={key} className={`block min-w-0 text-sm font-semibold ${key === 'budget' ? 'col-span-2 min-[24rem]:col-span-1 lg:col-span-2 xl:col-span-1' : ''}`}>
                     {label}<input className="field mt-1" type="number" inputMode={key === 'budget' ? 'decimal' : 'numeric'} min={min} max={max} step={step} required
                       value={fields[key]} onChange={(event) => setFields({ ...fields, [key]: event.target.value })} />
                   </label>
@@ -213,29 +239,28 @@ export function Household() {
               </div>
               <fieldset className="min-w-0">
                 <legend className="font-bold">โหมดจัดตะกร้า</legend>
-                <div className="mt-2 grid grid-cols-2 gap-2 min-[32rem]:grid-cols-3 xl:grid-cols-2">
+                <div className="mt-2 flex flex-wrap gap-1.5">
                   {MODES.map((item) => (
                     <label key={item.id} className="block min-w-0">
                       <input type="radio" name="mode" value={item.id} checked={item.id === mode} onChange={() => setMode(item.id)} className="peer sr-only" />
-                      <span className="block h-full rounded-xl border border-line px-2.5 py-2 text-sm peer-checked:border-forest peer-checked:bg-leaf peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-forest">
-                        <strong className="block">{item.label}</strong><span className="text-muted">{item.description}</span>
-                      </span>
+                      <span className="inline-flex min-h-11 items-center rounded-full border border-line px-3 py-1.5 text-sm font-semibold text-pine hover:bg-canvas peer-checked:border-forest peer-checked:bg-leaf peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-forest">{item.label}</span>
                     </label>
                   ))}
                 </div>
+                <p className="mt-2 text-sm text-muted">{MODES.find((item) => item.id === mode)?.description}</p>
               </fieldset>
-              <fieldset className="min-w-0">
-                <legend className="font-bold">อาหารที่ไม่รับ</legend>
+              <fieldset className="min-w-0 rounded-xl bg-canvas px-3 pb-3">
+                <legend className="px-1 font-bold">อาหารที่ไม่รับ</legend>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {EXCLUSIONS.map((item) => (
-                    <label key={item.id} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line px-3 text-sm has-checked:bg-leaf">
+                    <label key={item.id} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-white px-2.5 text-sm has-checked:border-forest has-checked:bg-leaf">
                       <input type="checkbox" checked={exclusions.includes(item.id)} className="size-4 shrink-0 accent-forest" onChange={() => setExclusions((old) => old.includes(item.id) ? old.filter((id) => id !== item.id) : [...old, item.id])} />
                       {item.label}
                     </label>
                   ))}
                 </div>
                 <details className="mt-2 rounded-xl border border-line px-3">
-                  <summary className="py-2.5 text-sm font-semibold">ตัดวัตถุดิบเพิ่มเติม{omitted.length ? ` (${omitted.length})` : ''}</summary>
+                  <summary className="disclosure flex items-center justify-between gap-2">ตัดวัตถุดิบเพิ่มเติม{omitted.length ? ` (${omitted.length})` : ''}</summary>
                   <div className="mb-2 grid max-h-60 grid-cols-1 gap-x-2 overflow-y-auto sm:grid-cols-2">
                     {ingredients.map((item) => (
                       <label key={item.id} className="flex min-h-10 items-center gap-2 text-sm">
@@ -266,7 +291,7 @@ export function Household() {
               )}
               <label className="block text-sm font-semibold">
                 วิธีรับของ
-                <select className="field mt-1 appearance-none" value={fulfillment.kind === 'pickup' ? 'pickup' : fulfillment.distance} onChange={(event) => {
+                <select className="field mt-1" value={fulfillment.kind === 'pickup' ? 'pickup' : fulfillment.distance} onChange={(event) => {
                   const value = event.target.value;
                   if (value === 'pickup') setFulfillment({ kind: 'pickup' });
                   else if (value === 'near' || value === 'middle' || value === 'far') setFulfillment({ kind: 'delivery', distance: value });
@@ -284,7 +309,7 @@ export function Household() {
         </section>
         <div ref={results} tabIndex={-1} className="min-w-0 rounded-3xl">
           {dirty || busy ? (
-            <section className="panel" aria-live="polite"><h2 className="text-2xl font-bold">ผลตะกร้า</h2><p className="mt-2 text-muted">{busy ? 'กำลังเทียบราคาและจัดตะกร้า…' : 'กดคำนวณตะกร้าเพื่อดูผลตามตัวเลือกใหม่'}</p></section>
+            <section className="panel" aria-live="polite"><h2 className="text-2xl font-bold text-pine">ตะกร้าของคุณ</h2><p className="mt-2 text-muted">{busy ? 'กำลังเทียบราคาและจัดตะกร้า…' : 'กดคำนวณตะกร้าเพื่อดูผลตามตัวเลือกใหม่'}</p></section>
           ) : <Results result={calculation.result} input={calculation.input} selectedShop={selectedShop} onSelect={setSelectedShop} onReview={review} />}
         </div>
       </div>
@@ -298,7 +323,7 @@ export function Household() {
             {error && <p role="alert" className="mt-3 text-sm text-red-800">{error}</p>}
             <div className="mt-5 flex flex-wrap justify-end gap-2">
               <button type="button" className="button-secondary" onClick={() => dialog.current?.close()}>กลับไปดูตะกร้า</button>
-              <button type="button" className="button-primary" onClick={confirm}>ยืนยันส่งออเดอร์</button>
+              <button type="button" className="checkout-button sm:w-auto" onClick={confirm}>ยืนยันส่งออเดอร์</button>
             </div>
           </>
         )}

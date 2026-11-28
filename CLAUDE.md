@@ -1,4 +1,4 @@
-# Claude Code — The Kad
+# Claude Code — Kaad
 
 อ่านและปฏิบัติตามกฎกลางของ repository:
 

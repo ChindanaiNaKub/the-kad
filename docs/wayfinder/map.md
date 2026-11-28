@@ -1,8 +1,8 @@
-# Wayfinder map — เดอะกาด
+# Wayfinder map — Kaad
 
 ## Destination
 
-ส่งชุดประกวดที่พร้อมภายใน **29 พ.ย. 2026 เวลา 13:15**: เดโมจริง 1 งาน (฿700 รวมค่าบริการ 5% / 7 วัน / 2 คน / ไม่กินถั่ว), ครบ 5 โหมด, หน้าจอลูกค้า + หน้าจอร้าน, สไลด์ 8 หน้า + Safety Slide + Submission doc. Track Smart Business, Twist A, ชื่อ เดอะกาด.
+ส่งชุดประกวดที่พร้อมภายใน **29 พ.ย. 2026 เวลา 13:15**: เดโมจริง 1 งาน (฿700 รวมค่าบริการ 5% / 7 วัน / 2 คน / ไม่กินถั่ว), ครบ 5 โหมด, หน้าจอลูกค้า + หน้าจอร้าน, สไลด์ 8 หน้า + Safety Slide + Submission doc. Track Smart Business, Twist A, ชื่อ Kaad.
 
 แผนที่นี้รวม execution เพราะเหลือ ~21 ชั่วโมง. `task` ticket คือชิ้นงานที่ต้องส่ง ไม่ใช่แค่คำถาม.
 
@@ -20,6 +20,8 @@
 - Tracker: local markdown. Ticket files อยู่ใน `wayfinder/tickets/`. `blocked-by` ใน frontmatter. Frontier = ticket ที่ `status: open` และ blockers ปิดหมด.
 
 ## Decisions so far
+
+- ใช้ชื่อแพลตฟอร์ม **Kaad** ในแอปและเอกสารผลิตภัณฑ์ ดู [ชื่อแบรนด์และ UI](../docs/frontend.md)
 
 - [Development instructions and source audit](../docs/README.md): เพิ่ม AGENTS.md/CLAUDE.md และเอกสารแยกหัวข้อ; stack หลัก Next.js + Tailwind ตามผู้ใช้. เป็นงานเอกสาร ไม่ได้ปิด T09–T13.
 

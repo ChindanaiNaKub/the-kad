@@ -1,4 +1,4 @@
-# เอกสารโปรเจค The Kad
+# เอกสารโปรเจค Kaad
 
 เอกสารชุดนี้อธิบายแอปเดโมใน `src/` และงานที่เหลือใน Wayfinder ส่วน [Source audit](source-audit.md) บันทึกสถานะก่อนเริ่มสร้างแอป ณ 28 พ.ย. 2026
 
@@ -7,7 +7,7 @@
 | [Source audit](source-audit.md) | ตรวจสิ่งที่มีจริง ช่องว่าง และข้อขัดแย้ง |
 | [Product and scope](product.md) | ทำความเข้าใจผู้ใช้ โหมด และขอบเขตเดโม |
 | [Architecture](architecture.md) | เริ่มหรือเปลี่ยนโครงสร้าง Next.js |
-| [Frontend](frontend.md) | เขียน UI, Tailwind และกฎห้าม inline CSS |
+| [Frontend](frontend.md) | ชื่อ Kaad, หัวเว็บ, สี, Tailwind และกฎห้าม inline CSS |
 | [Data pipeline](data-pipeline.md) | เปลี่ยน CSV, schema, mapping หรือ provenance |
 | [Basket solver](basket-solver.md) | คำนวณปริมาณ โภชนาการ และโหมด |
 | [Pricing](pricing.md) | ค่าบริการ ค่าส่ง การปัดเศษ และเปรียบเทียบร้าน |
