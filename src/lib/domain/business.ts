@@ -4,7 +4,7 @@ import type { BasketLine, Fulfillment, Offer, Totals } from './model.ts';
 export const BUSINESS_MODES = [
   ['value', 'คุ้มค่า'], ['fewer', 'ซัพพลายเออร์น้อยราย'], ['diverse', 'ซัพพลายเออร์หลากหลาย'],
 ] as const;
-export type SellerOption = { id: string; name: string; catalog: string };
+export type SellerOption = { id: string; name: string; catalog: string; offerGroup?: string; unavailableIds?: string[] };
 export type BusinessInput = {
   budget: number;
   servings: number;
@@ -14,9 +14,21 @@ export type BusinessInput = {
 };
 export type SupplyGroup = { seller: SellerOption; lines: BasketLine[]; totals: Totals };
 
+export function sellerHasIngredients(seller: SellerOption, ids: string[]) {
+  return ids.every((id) => !seller.unavailableIds?.includes(id));
+}
+
+export function sellerOfferGroup(seller: SellerOption): string {
+  return seller.offerGroup ?? seller.catalog;
+}
+
 export function householdOffers(offers: Offer[], sellers: SellerOption[]) {
-  const catalogs = new Set(sellers.map((seller) => seller.catalog));
-  return catalogs.size ? offers.filter((offer) => !offer.orderable || catalogs.has(offer.shop)) : offers;
+  if (!sellers.length) return offers;
+  return offers.filter((offer) => {
+    if (!offer.orderable) return true;
+    const seller = sellers.find((entry) => sellerOfferGroup(entry) === offer.shop);
+    return seller && sellerHasIngredients(seller, [offer.id]);
+  });
 }
 
 type PurchasePlan = { groups: SupplyGroup[]; cost: number; error?: never } | { error: string; groups?: never; cost?: never };
@@ -24,12 +36,13 @@ type PurchasePlan = { groups: SupplyGroup[]; cost: number; error?: never } | { e
 export function planPurchase(offers: Offer[], sellers: SellerOption[], input: BusinessInput): PurchasePlan {
   // One representative per price catalog. Accounts sharing a catalog use the same demo prices.
   const catalogs = [...new Set(offers.filter((offer) => offer.orderable).map((offer) => offer.shop))].sort();
-  const representatives = catalogs.map((catalog) => sellers.find((seller) => seller.catalog === catalog))
+  const representatives = catalogs.map((catalog) => sellers.find((seller) => sellerOfferGroup(seller) === catalog))
     .filter((seller) => seller !== undefined);
   const requests = Object.entries(input.gramsPerServing);
   if (!requests.length) return { error: 'เพิ่มวัตถุดิบและปริมาณต่อมื้อ' };
   const choices = requests.map(([id, grams]) => representatives.flatMap((seller) => {
-    const line = cheapestLine(offers.filter((row) => row.orderable && row.shop === seller.catalog && row.id === id), grams * input.servings);
+    if (!sellerHasIngredients(seller, [id])) return [];
+    const line = cheapestLine(offers.filter((row) => row.orderable && row.shop === sellerOfferGroup(seller) && row.id === id), grams * input.servings);
     return line ? [{ seller, line }] : [];
   }));
   if (choices.some((row) => !row.length)) {

@@ -21,6 +21,11 @@ export const CATEGORY_LABELS = {
 };
 
 export type Category = typeof CATEGORIES[number];
+export type DraftIngredientOption = { id: number; name: string; category: Category | null; seller: string };
+export const SELLER_FOOD_TAGS = [
+  ['beans', 'ถั่วหรือผลิตภัณฑ์จากถั่ว'], ['egg', 'ไข่'], ['fish', 'ปลา'], ['gluten', 'กลูเตน'],
+  ['pork', 'หมูหรือผลิตภัณฑ์จากหมู'], ['beef', 'เนื้อวัวหรือผลิตภัณฑ์จากวัว'],
+] as const;
 export type Mode = typeof MODES[number]['id'];
 export type Exclusion = typeof EXCLUSIONS[number]['id'];
 
@@ -28,6 +33,7 @@ export type Offer = {
   shop: string;
   vendor?: string;
   mock?: boolean;
+  sellerListed?: boolean;
   orderable: boolean;
   id: string;
   name: string;

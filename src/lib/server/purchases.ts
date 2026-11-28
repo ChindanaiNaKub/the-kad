@@ -1,5 +1,5 @@
-import { listOffers } from './offers.ts';
-import { BUSINESS_MODES, householdOffers, planPurchase } from '../domain/business.ts';
+import { listCustomerOffers } from './offers.ts';
+import { BUSINESS_MODES, householdOffers, planPurchase, sellerHasIngredients, sellerOfferGroup } from '../domain/business.ts';
 import type { BusinessInput, SellerOption, SupplyGroup } from '../domain/business.ts';
 import { EXCLUSIONS, MODES } from '../domain/model.ts';
 import type { Fulfillment, PlanInput } from '../domain/model.ts';
@@ -30,11 +30,30 @@ function fulfillmentOf(value: unknown): Fulfillment | null {
 
 export function listSellers(): SellerOption[] {
   const sellers = db().prepare(`
-    SELECT id, name, catalog FROM users
-    WHERE role = 'seller' AND EXISTS (SELECT 1 FROM offers WHERE shop = users.catalog AND orderable = 1)
+    SELECT id, name, catalog, EXISTS (
+      SELECT 1 FROM seller_ingredient_offers JOIN seller_ingredients ON seller_ingredients.id = ingredient_id
+      WHERE seller_ingredients.seller_id = users.id
+    ) OR EXISTS (
+      SELECT 1 FROM seller_catalog_prices WHERE seller_id = users.id AND catalog = users.catalog
+    ) AS hasOwnListings, (
+      SELECT json_group_array(CASE WHEN ingredient_key LIKE 'catalog:%' THEN substr(ingredient_key, 9)
+        ELSE 'seller-ingredient:' || substr(ingredient_key, 7) END)
+      FROM seller_ingredient_states WHERE seller_id = users.id AND status <> 'available'
+    ) AS unavailable
+    FROM users
+    WHERE role = 'seller' AND (
+      EXISTS (SELECT 1 FROM offers WHERE shop = users.catalog AND orderable = 1)
+      OR EXISTS (
+        SELECT 1 FROM seller_ingredient_offers JOIN seller_ingredients ON seller_ingredients.id = ingredient_id
+        WHERE seller_ingredients.seller_id = users.id
+      )
+    )
     ORDER BY users.rowid
-  `).all() as SellerOption[];
-  return sellers.map((seller) => ({ ...seller }));
+  `).all();
+  return sellers.map(({ id, name, catalog, unavailable, hasOwnListings }) => ({
+    id: String(id), name: String(name), catalog: String(catalog), unavailableIds: JSON.parse(String(unavailable)),
+    ...(hasOwnListings ? { offerGroup: 'seller:' + id } : {}),
+  }));
 }
 
 export function listOrders(account: Account): Order[] {
@@ -60,7 +79,8 @@ export function placePurchase(account: Account, payload: unknown): string | null
   if (database.prepare('SELECT 1 FROM orders WHERE id = ?').get(requestPrefix + ':0')) return null;
   const fulfillment = fulfillmentOf(input.fulfillment);
   if (!fulfillment || !integer(input.budget, 1, 10_000_000)) return 'ตรวจงบและวิธีรับของ';
-  const offers = listOffers();
+  const sellers = listSellers();
+  const offers = listCustomerOffers(sellers);
   const knownIds = new Set(offers.filter((row) => row.orderable).map((row) => row.id));
   let groups: SupplyGroup[];
   if (account.role === 'general_customer') {
@@ -73,11 +93,10 @@ export function placePurchase(account: Account, payload: unknown): string | null
       mode: input.mode, budget: input.budget, days: input.days, people: input.people, fulfillment,
       exclusions: input.exclusions, omittedIds: input.omittedIds, manual: input.manual,
     };
-    const sellers = listSellers();
     const seller = sellers.find((entry) => entry.id === payload.sellerId);
     if (!seller) return 'กรุณาเลือกผู้ขายที่ลงทะเบียนสำหรับตะกร้านี้';
     const result = solve(householdOffers(offers, sellers), plan);
-    const basket = result.comparisons.find((item) => item.shop === seller.catalog)?.basket;
+    const basket = result.comparisons.find((item) => item.shop === sellerOfferGroup(seller))?.basket;
     if (!basket || basket.violations.length || basket.totals.total > input.budget
       || (plan.mode === 'target' && !basket.inTarget)) return 'ตะกร้านี้ส่งไม่ได้ กรุณาคำนวณใหม่';
     groups = [{ seller, lines: basket.lines, totals: basket.totals }];
@@ -87,7 +106,7 @@ export function placePurchase(account: Account, payload: unknown): string | null
     const plan: BusinessInput = {
       mode: input.mode, budget: input.budget, servings: input.servings, fulfillment, gramsPerServing: input.gramsPerServing,
     };
-    const result = planPurchase(offers, listSellers(), plan);
+    const result = planPurchase(offers, sellers, plan);
     if (!result.groups) return result.error ?? 'จัดตะกร้าไม่ได้';
     groups = result.groups;
   }
@@ -98,6 +117,18 @@ export function placePurchase(account: Account, payload: unknown): string | null
 
   database.exec('BEGIN IMMEDIATE');
   try {
+    const currentSellers = listSellers();
+    const currentOffers = new Set(listCustomerOffers(currentSellers).map((offer) => JSON.stringify(offer)));
+    const canFulfill = groups.every(({ seller, lines }) => {
+      const current = currentSellers.find((entry) => entry.id === seller.id);
+      return current && sellerOfferGroup(current) === sellerOfferGroup(seller)
+        && sellerHasIngredients(current, lines.map((line) => line.offer.id))
+        && lines.every(({ offer }) => currentOffers.has(JSON.stringify(offer)));
+    });
+    if (!canFulfill) {
+      database.exec('ROLLBACK');
+      return 'ราคาหรือสถานะวัตถุดิบเปลี่ยน กรุณาคำนวณตะกร้าใหม่';
+    }
     const insert = database.prepare('INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING');
     const createdAt = new Date().toISOString();
     for (const [index, group] of groups.entries()) {

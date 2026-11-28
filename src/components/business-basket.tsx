@@ -2,17 +2,24 @@
 
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { BUSINESS_MODES, planPurchase } from '../lib/domain/business';
+import { BUSINESS_MODES, householdOffers, planPurchase } from '../lib/domain/business';
+import { CATEGORY_LABELS } from '../lib/domain/model';
 import type { BusinessInput, SellerOption } from '../lib/domain/business';
-import type { Fulfillment, Offer } from '../lib/domain/model';
+import type { DraftIngredientOption, Fulfillment, Offer } from '../lib/domain/model';
 import { changeOrder, newOrderId, useOrders } from '../lib/storage/use-orders';
 import { date, money, number } from './format';
 import { TotalsBreakdown } from './totals';
+import { CustomerIngredientFilter, UnpricedIngredientOptions } from './customer-ingredient-filter';
 
-export function BusinessBasket({ sellers, accountId, offers }: { sellers: SellerOption[]; accountId: string; offers: Offer[] }) {
-  const ingredients = [...new Map(offers.filter((offer) => offer.orderable).map((offer) => [offer.id, offer])).values()]
+export function BusinessBasket({ sellers, accountId, offers, drafts }: {
+  sellers: SellerOption[]; accountId: string; offers: Offer[]; drafts: DraftIngredientOption[];
+}) {
+  const ingredients = [...new Map(householdOffers(offers, sellers).filter((offer) => offer.orderable).map((offer) => [offer.id, offer])).values()]
     .sort((a, b) => a.name.localeCompare(b.name, 'th'));
   const [picked, setPicked] = useState<Record<string, string>>({});
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const visibleIngredients = ingredients.filter((item) => categoryFilter === 'all' || item.category === categoryFilter || Object.hasOwn(picked, item.id));
+  const visibleDrafts = drafts.filter((item) => categoryFilter === 'all' || (item.category ?? 'uncategorized') === categoryFilter);
   const [plan, setPlan] = useState<{ input: BusinessInput; id: string }>();
   const [mode, setMode] = useState<BusinessInput['mode']>('value');
   const [error, setError] = useState('');
@@ -77,8 +84,10 @@ export function BusinessBasket({ sellers, accountId, offers }: { sellers: Seller
             <fieldset>
               <legend className="font-bold">วัตถุดิบที่จะใช้และกรัมส่วนที่กินได้ต่อมื้อ</legend>
               <p className="mt-1 text-sm text-muted">ตะกร้าจะใช้เฉพาะวัตถุดิบที่เลือกสำหรับเมนูของร้าน</p>
+              <CustomerIngredientFilter value={categoryFilter} onChange={setCategoryFilter}
+                includeUncategorized={drafts.some((item) => item.category === null)} />
               <div className="mt-2 max-h-72 overflow-y-auto rounded-xl border border-line px-3">
-                {ingredients.map((item) => <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2 last:border-0" key={item.id}>
+                {visibleIngredients.map((item) => <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2 last:border-0" key={item.id}>
                   <label className="inline-flex min-h-9 items-center gap-2 text-sm">
                     <input type="checkbox" className="accent-forest" checked={Object.hasOwn(picked, item.id)} onChange={(event) => {
                       setPicked((previous) => {
@@ -87,11 +96,13 @@ export function BusinessBasket({ sellers, accountId, offers }: { sellers: Seller
                         else delete next[item.id];
                         return next;
                       });
-                    }} />{item.name}
+                    }} />{item.name} <span className="text-muted">· {CATEGORY_LABELS[item.category]}</span>
                   </label>
                   {Object.hasOwn(picked, item.id) && <input className="field max-w-24" type="number" min="1" max="5000" value={picked[item.id]} required
                     aria-label={`กรัมต่อมื้อ: ${item.name}`} onChange={(event) => setPicked({ ...picked, [item.id]: event.target.value })} />}
                 </div>)}
+                {visibleDrafts.length > 0 && <div className="grid gap-2 py-2"><UnpricedIngredientOptions drafts={visibleDrafts} /></div>}
+                {visibleIngredients.length === 0 && visibleDrafts.length === 0 && <p className="py-2 text-sm text-muted">ไม่มีวัตถุดิบประเภทนี้</p>}
               </div>
             </fieldset>
             <label className="block text-sm font-semibold">วิธีรับของ
@@ -119,7 +130,9 @@ export function BusinessBasket({ sellers, accountId, offers }: { sellers: Seller
                   {group.lines.map((line) => <li className="py-2 text-sm" key={line.offer.id}>
                     <span className="font-semibold">{line.offer.name}</span> · {number(line.purchasedGrams)} ก.
                     {line.packs !== null && ` · ${line.packs} แพ็ก`}
-                    {line.offer.mock
+                    {line.offer.sellerListed
+                      ? <span className="ml-2">ราคาจากผู้ขาย · {date(line.offer.date)}</span>
+                      : line.offer.mock
                       ? <span className="ml-2">ราคาจำลอง · {date(line.offer.date)}{line.offer.vendor && ` · ${line.offer.vendor}`}</span>
                       : <a href={line.offer.source} target="_blank" rel="noreferrer" className="ml-2 text-forest underline">{date(line.offer.date)} · แหล่งราคา</a>}
                   </li>)}

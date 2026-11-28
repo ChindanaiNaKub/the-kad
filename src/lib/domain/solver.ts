@@ -23,9 +23,9 @@ function eligible(offer: Offer, input: PlanInput): boolean {
   if (!offer.orderable || input.omittedIds.includes(offer.id)) return false;
   return !input.exclusions.some((exclusion) => {
     if (exclusion === 'beans') {
-      return offer.id === 'mung_bean' || offer.allergens.some((tag) => ['peanut', 'soy', 'tree_nut'].includes(tag));
+      return offer.id === 'mung_bean' || offer.allergens.some((tag) => ['beans', 'peanut', 'soy', 'tree_nut'].includes(tag));
     }
-    if (exclusion === 'pork' || exclusion === 'beef') return offer.id.includes(exclusion);
+    if (exclusion === 'pork' || exclusion === 'beef') return offer.id.includes(exclusion) || offer.allergens.includes(exclusion);
     return offer.allergens.includes(exclusion);
   });
 }

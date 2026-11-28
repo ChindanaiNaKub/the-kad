@@ -32,6 +32,43 @@ export function db() {
     );
     CREATE INDEX IF NOT EXISTS orders_customer ON orders(customer_id, created_at);
     CREATE INDEX IF NOT EXISTS orders_seller ON orders(seller_id, created_at);
+    CREATE TABLE IF NOT EXISTS seller_ingredients (
+      id INTEGER PRIMARY KEY,
+      seller_id TEXT NOT NULL REFERENCES users(id),
+      name TEXT COLLATE NOCASE NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
+      UNIQUE (seller_id, name)
+    );
+    CREATE TABLE IF NOT EXISTS seller_ingredient_categories (
+      ingredient_id INTEGER PRIMARY KEY REFERENCES seller_ingredients(id) ON DELETE CASCADE,
+      category TEXT NOT NULL CHECK (category IN ('carb', 'protein', 'veg', 'fat', 'seasoning'))
+    );
+    CREATE TABLE IF NOT EXISTS seller_ingredient_states (
+      seller_id TEXT NOT NULL REFERENCES users(id),
+      ingredient_key TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('available', 'out-of-stock', 'deleted')),
+      PRIMARY KEY (seller_id, ingredient_key)
+    );
+    CREATE TABLE IF NOT EXISTS seller_catalog_prices (
+      seller_id TEXT NOT NULL REFERENCES users(id),
+      catalog TEXT NOT NULL,
+      ingredient_id TEXT NOT NULL,
+      sold_as TEXT NOT NULL CHECK (sold_as IN ('pack', 'loose')),
+      unit_grams INTEGER NOT NULL CHECK (unit_grams > 0),
+      price INTEGER NOT NULL CHECK (price > 0),
+      listed_at TEXT NOT NULL,
+      PRIMARY KEY (seller_id, catalog, ingredient_id, sold_as, unit_grams)
+    );
+    CREATE TABLE IF NOT EXISTS seller_ingredient_offers (
+      ingredient_id INTEGER PRIMARY KEY REFERENCES seller_ingredients(id) ON DELETE CASCADE,
+      sold_as TEXT NOT NULL CHECK (sold_as IN ('pack', 'loose')),
+      unit_grams INTEGER NOT NULL CHECK (unit_grams > 0),
+      price INTEGER NOT NULL CHECK (price > 0),
+      energy REAL NOT NULL CHECK (energy >= 0),
+      protein REAL NOT NULL CHECK (protein BETWEEN 0 AND 100),
+      yield_percent REAL NOT NULL CHECK (yield_percent > 0 AND yield_percent <= 100),
+      tags TEXT NOT NULL,
+      listed_at TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS offers (
       shop TEXT NOT NULL, vendor TEXT NOT NULL, id TEXT NOT NULL,
       name TEXT NOT NULL, nameEn TEXT NOT NULL, category TEXT NOT NULL,

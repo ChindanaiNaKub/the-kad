@@ -3,14 +3,15 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { CATEGORY_LABELS, DEFAULT_INPUT, EXCLUSIONS, MODES } from '../lib/domain/model';
-import type { Basket, Exclusion, Fulfillment, Mode, Offer, Plan, PlanInput } from '../lib/domain/model';
+import type { Basket, DraftIngredientOption, Exclusion, Fulfillment, Mode, Offer, Plan, PlanInput } from '../lib/domain/model';
 import { lineTotals } from '../lib/domain/pricing';
 import { lineReason, solve } from '../lib/domain/solver';
 import { changeOrder, newOrderId, useOrders } from '../lib/storage/use-orders';
-import { householdOffers } from '../lib/domain/business';
+import { householdOffers, sellerHasIngredients, sellerOfferGroup } from '../lib/domain/business';
 import type { SellerOption } from '../lib/domain/business';
 import { date, fulfillmentLabel, money, number } from './format';
 import { TotalsBreakdown } from './totals';
+import { CustomerIngredientFilter, UnpricedIngredientOptions } from './customer-ingredient-filter';
 
 const numericInputs = [
   ['budget', 'งบรวม (บาท)', 0.01, 100_000, 0.01],
@@ -19,6 +20,7 @@ const numericInputs = [
 ] as const;
 
 function PriceSource({ offer }: { offer: Offer }) {
+  if (offer.sellerListed) return <span>ราคาจากผู้ขาย · {date(offer.date)}</span>;
   if (offer.mock) return <span>ราคาจำลอง · {date(offer.date)}{offer.vendor && ` · ${offer.vendor}`}</span>;
   return <a className="inline-flex min-h-6 max-w-full items-center text-forest underline underline-offset-2"
     href={offer.source} target="_blank" rel="noreferrer">{date(offer.date)} · แหล่งราคา</a>;
@@ -70,9 +72,10 @@ function IngredientLines({ basket, mode, market }: { basket: Basket; mode: Mode;
   );
 }
 
-function Results({ result, input, selectedShop, onSelect, onReview, market }: {
+function Results({ result, input, selectedShop, onSelect, onReview, market, shopLabel }: {
   result: Plan; input: PlanInput; selectedShop?: string; onSelect: (shop: string) => void; onReview: (basket: Basket) => void;
   market: Map<string, Offer>;
+  shopLabel: (shop: string) => string;
 }) {
   const basket = result.comparisons.find((row) => row.shop === selectedShop)?.basket ?? result.basket;
   const onBudget = basket && basket.totals.total <= input.budget;
@@ -91,7 +94,7 @@ function Results({ result, input, selectedShop, onSelect, onReview, market }: {
           <h2 id="results-title" className="text-2xl font-bold text-pine">ตะกร้าของคุณ</h2>
           <p className="mt-1 text-sm text-muted">{MODES.find((mode) => mode.id === input.mode)?.label} · {number(input.days)} วัน · {number(input.people)} คน</p>
         </div>
-        {basket && <span className="rounded-full bg-leaf px-3 py-1.5 text-sm font-semibold text-pine">{basket.shop}</span>}
+        {basket && <span className="min-w-0 rounded-full bg-leaf px-3 py-1.5 text-sm font-semibold text-pine wrap-anywhere">{shopLabel(basket.shop)}</span>}
       </div>
       <div role="status" className={`mt-4 rounded-xl px-3 py-2.5 text-sm ${statusTone}`}>
         <p className="font-semibold">{status}</p>
@@ -121,7 +124,7 @@ function Results({ result, input, selectedShop, onSelect, onReview, market }: {
             {result.comparisons.map((row) => (
               <li key={row.shop} className={`min-w-0 rounded-xl border px-3 py-2.5 ${basket?.shop === row.shop ? 'border-forest bg-leaf' : 'border-line'}`}>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-                  <h4 className="font-bold">{row.shop}</h4>
+                  <h4 className="font-bold wrap-anywhere">{shopLabel(row.shop)}</h4>
                   {row.basket && <p className="font-bold text-pine tabular-nums">{money(row.basket.totals.total)}</p>}
                 </div>
                 {row.basket && referenceTotal !== undefined ? (
@@ -155,15 +158,21 @@ function Results({ result, input, selectedShop, onSelect, onReview, market }: {
   );
 }
 
-export function Household({ sellers, accountId, offers }: { sellers: SellerOption[]; accountId: string; offers: Offer[] }) {
+export function Household({ sellers, accountId, offers, drafts }: {
+  sellers: SellerOption[]; accountId: string; offers: Offer[]; drafts: DraftIngredientOption[];
+}) {
   const market = new Map(offers.filter((row) => !row.orderable).map((row) => [row.id, row]));
-  const ingredients = [...new Map(offers.filter((row) => row.orderable).map((row) => [row.id, row])).values()]
+  const shopLabel = (shop: string) => sellers.find((seller) => seller.offerGroup === shop)?.name ?? shop;
+  const ingredients = [...new Map(householdOffers(offers, sellers).filter((row) => row.orderable).map((row) => [row.id, row])).values()]
     .sort((a, b) => a.name.localeCompare(b.name, 'th'));
   const [fields, setFields] = useState({ budget: '700', days: '7', people: '2' });
   const [mode, setMode] = useState<Mode>('budget');
   const [exclusions, setExclusions] = useState<Exclusion[]>(DEFAULT_INPUT.exclusions);
   const [omitted, setOmitted] = useState<string[]>([]);
   const [manual, setManual] = useState<Record<string, string>>({});
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const visibleIngredients = ingredients.filter((item) => categoryFilter === 'all' || item.category === categoryFilter || Object.hasOwn(manual, item.id));
+  const visibleDrafts = drafts.filter((item) => categoryFilter === 'all' || (item.category ?? 'uncategorized') === categoryFilter);
   const [fulfillment, setFulfillment] = useState<Fulfillment>(DEFAULT_INPUT.fulfillment);
   const [calculation, setCalculation] = useState(() => ({ input: DEFAULT_INPUT, result: solve(householdOffers(offers, sellers), DEFAULT_INPUT) }));
   const [dirty, setDirty] = useState(false);
@@ -178,7 +187,8 @@ export function Household({ sellers, accountId, offers }: { sellers: SellerOptio
   const results = useRef<HTMLDivElement>(null);
   const { orders, refresh } = useOrders(accountId);
   const latest = orders.find((order) => sent && order.id.endsWith(':' + sent + ':0')) ?? orders[0];
-  const matchingSellers = sellers.filter((seller) => seller.catalog === pending?.basket.shop);
+  const matchingSellers = pending ? sellers.filter((seller) => sellerOfferGroup(seller) === pending.basket.shop
+    && sellerHasIngredients(seller, pending.basket.lines.map((line) => line.offer.id))) : [];
 
   useEffect(() => {
     if (pending && dialog.current && !dialog.current.open) dialog.current.showModal();
@@ -203,7 +213,8 @@ export function Household({ sellers, accountId, offers }: { sellers: SellerOptio
 
   function review(basket: Basket) {
     setError('');
-    setSellerId(sellers.find((seller) => seller.catalog === basket.shop)?.id ?? '');
+    setSellerId(sellers.find((seller) => sellerOfferGroup(seller) === basket.shop
+      && sellerHasIngredients(seller, basket.lines.map((line) => line.offer.id)))?.id ?? '');
     setPending({ basket, id: newOrderId() });
   }
 
@@ -291,8 +302,10 @@ export function Household({ sellers, accountId, offers }: { sellers: SellerOptio
               {mode === 'manual' && (
                 <fieldset className="min-w-0 space-y-2">
                   <legend className="font-bold">เลือกวัตถุดิบและกรัมส่วนที่กินได้</legend>
+                  <CustomerIngredientFilter value={categoryFilter} onChange={setCategoryFilter}
+                    includeUncategorized={drafts.some((item) => item.category === null)} />
                   <div className="mt-2 grid max-h-72 gap-2 overflow-y-auto pr-1">
-                    {ingredients.map((item) => (
+                    {visibleIngredients.map((item) => (
                       <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-2">
                         <label className="flex min-h-10 min-w-0 items-center gap-2 text-sm"><input className="size-4 shrink-0 accent-forest" type="checkbox" checked={item.id in manual}
                           onChange={(event) => {
@@ -303,6 +316,8 @@ export function Household({ sellers, accountId, offers }: { sellers: SellerOptio
                           onChange={(event) => setManual({ ...manual, [item.id]: event.target.value })} />}
                       </div>
                     ))}
+                    <UnpricedIngredientOptions drafts={visibleDrafts} />
+                    {visibleIngredients.length === 0 && visibleDrafts.length === 0 && <p className="text-sm text-muted">ไม่มีวัตถุดิบประเภทนี้</p>}
                   </div>
                 </fieldset>
               )}
@@ -327,14 +342,14 @@ export function Household({ sellers, accountId, offers }: { sellers: SellerOptio
         <div ref={results} tabIndex={-1} className="min-w-0 rounded-3xl">
           {dirty || busy ? (
             <section className="panel" aria-live="polite"><h2 className="text-2xl font-bold text-pine">ตะกร้าของคุณ</h2><p className="mt-2 text-muted">{busy ? 'กำลังเทียบราคาและจัดตะกร้า…' : 'กดคำนวณตะกร้าเพื่อดูผลตามตัวเลือกใหม่'}</p></section>
-          ) : <Results result={calculation.result} input={calculation.input} selectedShop={selectedShop} onSelect={setSelectedShop} onReview={review} market={market} />}
+          ) : <Results result={calculation.result} input={calculation.input} selectedShop={selectedShop} onSelect={setSelectedShop} onReview={review} market={market} shopLabel={shopLabel} />}
         </div>
       </div>
       <dialog ref={dialog} className="plain-dialog" aria-labelledby="confirm-title" onClose={() => setPending(undefined)}>
         <h2 id="confirm-title" className="text-2xl font-bold">ยืนยันส่งออเดอร์</h2>
         {pending && (
           <>
-            <p className="mt-2 mb-4 text-muted">{pending.basket.shop} · {fulfillmentLabel(calculation.input.fulfillment)} · {pending.basket.lines.length} วัตถุดิบ</p>
+            <p className="mt-2 mb-4 text-muted wrap-anywhere">{shopLabel(pending.basket.shop)} · {fulfillmentLabel(calculation.input.fulfillment)} · {pending.basket.lines.length} วัตถุดิบ</p>
             <TotalsBreakdown totals={pending.basket.totals} />
             <label className="mt-4 block text-sm font-semibold">ผู้ขายวัตถุดิบ
               <select className="field mt-1" value={sellerId} onChange={(event) => setSellerId(event.target.value)} disabled={sending || !matchingSellers.length}>
