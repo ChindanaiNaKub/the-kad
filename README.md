@@ -41,7 +41,9 @@ npm install
 npm run dev
 ```
 
-เปิด [หน้าครัวเรือน](http://localhost:3000/) และ [หน้าร้าน](http://localhost:3000/shop/) ในสองแท็บ เบราว์เซอร์ซิงก์ออเดอร์ตาม origin เดียวกัน ส่วน `npm run build` ตั้งค่าให้ส่งออก static files ใน `out/`
+เปิด [หน้าสมัครสมาชิก](http://localhost:3000/register/) เลือก General Customer, Business Customer หรือ Seller ระบบเปิดหน้าตามบทบาทหลังเข้าสู่ระบบ ใช้คนละโปรไฟล์เบราว์เซอร์เพื่อทดสอบผู้ซื้อและผู้ขายพร้อมกัน
+
+แอป production ใช้ Node.js server ผ่าน `npm run build` และ `npm start` ดูฐานข้อมูลและการตั้งค่าใน [บัญชีและสิทธิ์](docs/accounts.md)
 
 ## โครงสร้าง
 

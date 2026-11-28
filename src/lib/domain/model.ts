@@ -11,6 +11,8 @@ export const EXCLUSIONS = [
   { id: 'egg', label: 'ไข่' },
   { id: 'fish', label: 'ปลา' },
   { id: 'gluten', label: 'กลูเตน' },
+  { id: 'pork', label: 'งดหมูและผลิตภัณฑ์จากหมู' },
+  { id: 'beef', label: 'งดเนื้อวัวและผลิตภัณฑ์จากวัว' },
 ] as const;
 
 export const CATEGORIES = ['carb', 'protein', 'veg', 'fat', 'seasoning'] as const;

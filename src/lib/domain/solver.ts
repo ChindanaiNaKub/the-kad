@@ -25,6 +25,7 @@ function eligible(offer: Offer, input: PlanInput): boolean {
     if (exclusion === 'beans') {
       return offer.id === 'mung_bean' || offer.allergens.some((tag) => ['peanut', 'soy', 'tree_nut'].includes(tag));
     }
+    if (exclusion === 'pork' || exclusion === 'beef') return offer.id.includes(exclusion);
     return offer.allergens.includes(exclusion);
   });
 }

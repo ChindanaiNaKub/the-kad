@@ -11,7 +11,8 @@
 | [Data pipeline](data-pipeline.md) | เปลี่ยน CSV, schema, mapping หรือ provenance |
 | [Basket solver](basket-solver.md) | คำนวณปริมาณ โภชนาการ และโหมด |
 | [Pricing](pricing.md) | ค่าบริการ ค่าส่ง การปัดเศษ และเปรียบเทียบร้าน |
-| [Orders and state](orders-and-state.md) | ออเดอร์ ใบเตรียมของ และ localStorage |
+| [บัญชีและสิทธิ์](accounts.md) | สมัครสมาชิก เข้าสู่ระบบ และ 3 บทบาท |
+| [Orders and state](orders-and-state.md) | ออเดอร์ ใบเตรียมของ และสถานะฝั่งเซิร์ฟเวอร์ |
 | [Testing](testing.md) | ตรวจข้อมูล solver UI และการส่งมอบ |
 
 กฎ agent อยู่ที่ [AGENTS.md](../AGENTS.md) และ [CLAUDE.md](../CLAUDE.md) คำศัพท์อยู่ที่ [GLOSSARY.md](../GLOSSARY.md) สถานะงานติดตามที่ [wayfinder/map.md](../wayfinder/map.md)

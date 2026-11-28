@@ -13,7 +13,8 @@
     "build": "next build",
     "typecheck": "npm run data:prepare && tsc --noEmit",
     "test": "npm run data:prepare && node --experimental-test-isolation=none --test tests/*.test.ts",
-    "lint": "eslint src tests"
+    "lint": "eslint src tests",
+    "start": "next start"
   },
   "dependencies": {
     "next": "^16.2.0",

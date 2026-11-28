@@ -1,51 +1,61 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
+import { offers } from '../src/lib/data/offers.ts';
+import { planPurchase } from '../src/lib/domain/business.ts';
 import { DEFAULT_INPUT } from '../src/lib/domain/model.ts';
-import type { Offer } from '../src/lib/domain/model.ts';
 import { solve } from '../src/lib/domain/solver.ts';
-import { acceptOrder, getOrders, subscribeToOrders, submitOrder } from '../src/lib/storage/orders.ts';
+import { accountForToken, authenticate, createAccount, createSession, revokeSession } from '../src/lib/server/accounts.ts';
+import { acceptPurchase, listOrders, listSellers, placePurchase } from '../src/lib/server/purchases.ts';
 
-test('stores a versioned order snapshot, ignores broken entries, and preserves accepted status on retry', (context) => {
-  const records = new Map<string, string>();
-  const localStorage = {
-    get length() { return records.size; },
-    key(index: number) { return [...records.keys()][index] ?? null; },
-    getItem(key: string) { return records.get(key) ?? null; },
-    setItem(key: string, raw: string) { records.set(key, raw); },
-  };
-  const browser = Object.assign(new EventTarget(), { localStorage });
-  Object.defineProperty(globalThis, 'window', { configurable: true, value: browser });
-  context.after(() => { Reflect.deleteProperty(globalThis, 'window'); });
-  records.set('another-app', 'keep');
-  records.set('the-kad:order:v1:broken', '{');
+process.env.KAAD_DB_PATH = ':memory:';
+const password = 'valid test password';
 
-  const data = JSON.parse(readFileSync(new URL('../src/lib/data/offers.generated.json', import.meta.url), 'utf8')) as Offer[];
-  const { basket } = solve(data, DEFAULT_INPUT);
+test('registers a General Customer, verifies credentials, and revokes the session', async () => {
+  const customer = await createAccount('USER@example.test', password, 'General', 'general_customer');
+  assert.ok(customer);
+  assert.equal(customer.email, 'user@example.test');
+  assert.equal(await createAccount(customer.email, password, 'Duplicate', 'general_customer'), null);
+  assert.equal(await authenticate(customer.email, 'incorrect password'), null);
+  assert.deepEqual(await authenticate(customer.email, password), customer);
+  const token = createSession(customer.id);
+  assert.deepEqual(accountForToken(token), customer);
+  revokeSession(token);
+  assert.equal(accountForToken(token), null);
+});
+
+test('mixes catalog suppliers for Business Customer and isolates buy and sell order access', async () => {
+  const buyer = await createAccount('buyer@example.test', password, 'Cafe', 'business_customer');
+  const seller1 = await createAccount('first@example.test', password, 'First', 'seller', 'Big C Online');
+  const seller2 = await createAccount('second@example.test', password, 'Second', 'seller', 'Makro');
+  const general = await authenticate('user@example.test', password);
+  assert.ok(buyer && seller1 && seller2 && general);
+  const input = { mode: 'diverse', budget: 1_000_000, servings: 2,
+    gramsPerServing: { jasmine_rice: 100, chicken_breast: 100 }, fulfillment: { kind: 'pickup' } } as const;
+  const result = planPurchase(offers, listSellers(), input);
+  assert.equal(result.groups?.length, 2);
+  assert.equal(planPurchase(offers, listSellers(), { ...input, mode: 'fewer' }).groups?.length, 1);
+  assert.ok((planPurchase(offers, listSellers(), { ...input, mode: 'value' }).cost ?? Infinity) <= result.cost!);
+  const order = { id: randomUUID(), input, quote: result.cost, sellerIds: result.groups?.map((group) => group.seller.id) };
+  assert.ok(placePurchase(seller1, order));
+  assert.ok(placePurchase(buyer, { ...order, quote: 1 }));
+  assert.equal(placePurchase(buyer, order), null);
+  assert.equal(placePurchase(buyer, order), null);
+  assert.equal(listOrders(buyer).length, 2);
+  assert.equal(listOrders(general).length, 0);
+  const [first] = listOrders(seller1);
+  const [second] = listOrders(seller2);
+  assert.ok(first && second);
+  assert.equal(acceptPurchase(buyer, first.id), false);
+  assert.equal(acceptPurchase(seller1, second.id), false);
+  assert.equal(acceptPurchase(seller1, first.id), true);
+  assert.ok(listOrders(buyer).some((entry) => entry.id === first.id && entry.status === 'accepted'));
+
+  const basket = solve(offers, DEFAULT_INPUT).basket;
   assert.ok(basket);
-  let notifications = 0;
-  const unsubscribe = subscribeToOrders(() => { notifications++; });
-  assert.deepEqual(getOrders(), []);
-
-  submitOrder(basket, { kind: 'pickup' }, 'demo');
-  const [submitted] = getOrders();
-  assert.equal(submitted.status, 'submitted');
-  assert.deepEqual(submitted.totals, basket.totals);
-  assert.equal(submitted.lines[0].grams, basket.lines[0].purchasedGrams);
-  assert.equal(notifications, 1);
-
-  acceptOrder('demo');
-  submitOrder(basket, { kind: 'delivery', distance: 'far' }, 'demo');
-  acceptOrder('demo');
-  const [accepted] = getOrders();
-  assert.equal(accepted.status, 'accepted');
-  assert.equal(accepted.fulfillment.kind, 'pickup');
-  assert.equal(notifications, 2);
-  assert.equal(records.get('another-app'), 'keep');
-
-  browser.dispatchEvent(Object.assign(new Event('storage'), { key: 'the-kad:order:v1:demo' }));
-  assert.equal(notifications, 3);
-  unsubscribe();
-  browser.dispatchEvent(Object.assign(new Event('storage'), { key: 'the-kad:order:v1:demo' }));
-  assert.equal(notifications, 3);
+  const seller = listSellers().find((entry) => entry.catalog === basket.shop);
+  assert.ok(seller);
+  assert.equal(placePurchase(general, { id: randomUUID(), input: DEFAULT_INPUT, quote: basket.totals.total, sellerId: seller.id }), null);
+  assert.equal(listOrders(general).length, 1);
+  assert.equal(listOrders(buyer).length, 2);
 });

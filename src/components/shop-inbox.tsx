@@ -1,10 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
-import { acceptOrder } from '../lib/storage/orders';
-import { useOrders } from '../lib/storage/use-orders';
-import type { Order } from '../lib/storage/orders';
+import { changeOrder, useOrders } from '../lib/storage/use-orders';
+import type { Order } from '../lib/domain/order';
 import { dateTime, fulfillmentLabel, money, number } from './format';
 import { TotalsBreakdown } from './totals';
 
@@ -14,19 +12,23 @@ function Status({ order }: { order: Order }) {
   </span>;
 }
 
-export function ShopInbox() {
-  const orders = useOrders();
+export function ShopInbox({ accountId }: { accountId: string }) {
+  const { orders, refresh } = useOrders(accountId);
+  const [accepting, setAccepting] = useState(false);
   const [activeId, setActiveId] = useState<string>();
   const [error, setError] = useState('');
   const active = orders.find((order) => order.id === activeId) ?? orders[0];
 
-  function accept(id: string) {
+  async function accept(id: string) {
+    if (accepting) return;
+    setAccepting(true);
     try {
-      acceptOrder(id);
+      await changeOrder(accountId, 'PATCH', undefined, id);
+      await refresh();
       setError('');
-    } catch {
-      setError('รับออเดอร์ไม่ได้ กรุณาตรวจพื้นที่จัดเก็บในเบราว์เซอร์แล้วลองอีกครั้ง');
-    }
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'รับออเดอร์ไม่ได้ กรุณาลองอีกครั้ง');
+    } finally { setAccepting(false); }
   }
 
   return (
@@ -54,8 +56,7 @@ export function ShopInbox() {
           ) : (
             <div className="mt-4 rounded-xl bg-canvas p-4">
               <p role="status" className="font-bold text-pine">ยังไม่มีออเดอร์</p>
-              <p className="mt-1 text-sm text-muted">ส่งออเดอร์จากหน้าครัวเรือนในเบราว์เซอร์นี้เพื่อเริ่มเดโม</p>
-              <Link href="/" className="button-secondary mt-3 text-sm">ไปหน้าจัดตะกร้า</Link>
+              <p className="mt-1 text-sm text-muted">ออเดอร์จะปรากฏเมื่อผู้ซื้อส่งรายการมาที่ร้านคุณ</p>
             </div>
           )}
         </section>
@@ -67,8 +68,8 @@ export function ShopInbox() {
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-canvas p-3 sm:p-4">
               <div><p className="text-sm text-muted">ยอดร้านได้รับ</p><p className="text-2xl font-bold text-pine tabular-nums">{money(active.totals.goods)}</p></div>
-              {active.status === 'submitted' && <button type="button" className="button-primary w-full sm:w-auto" onClick={() => accept(active.id)}>รับออเดอร์</button>}
-              {active.status === 'accepted' && <p role="status" className="text-sm font-semibold text-forest">แจ้งสถานะให้หน้าครัวเรือนแล้ว</p>}
+              {active.status === 'submitted' && <button type="button" className="button-primary w-full sm:w-auto" disabled={accepting} onClick={() => accept(active.id)}>รับออเดอร์</button>}
+              {active.status === 'accepted' && <p role="status" className="text-sm font-semibold text-forest">อัปเดตสถานะให้ผู้ซื้อแล้ว</p>}
               {error && <p role="alert" className="w-full text-sm text-tomato">{error}</p>}
             </div>
             <ul className="mt-4 divide-y divide-line rounded-2xl border border-line px-3 sm:px-4">
@@ -80,7 +81,7 @@ export function ShopInbox() {
                 </li>
               ))}
             </ul>
-            <div className="mt-4 rounded-xl bg-canvas p-4"><TotalsBreakdown totals={active.totals} shop /></div>
+            <div className="mt-4 rounded-xl bg-canvas p-4"><TotalsBreakdown totals={active.totals} shop buyerLabel="ผู้ซื้อจ่ายรวม" /></div>
             <details className="mt-3 border-t border-line">
               <summary className="disclosure flex items-center justify-between gap-2">เป้าหมายการทดลองร้าน</summary>
               <p className="text-sm text-muted">วัดเวลาจากเปิดใบเตรียมของถึงจัดของครบ ส่วนเกินจากแพ็กส่งให้ครัวเรือน</p>
@@ -88,7 +89,7 @@ export function ShopInbox() {
           </section>
         )}
       </div>
-      <p className="mt-5 text-sm text-muted">หน้าร้านจำลองสำหรับเดโม ข้อมูลออเดอร์ซิงก์ได้ในสองแท็บของเบราว์เซอร์เดียวกัน</p>
+      <p className="mt-5 text-sm text-muted">รายการออเดอร์ของร้านคุณอัปเดตอัตโนมัติ</p>
     </>
   );
 }

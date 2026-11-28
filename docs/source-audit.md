@@ -30,7 +30,7 @@
 
 | ประเด็น | แนวทางสำหรับงานต่อ |
 |---|---|
-| แผนเดิมระบุ static SPA | ผู้ใช้กำหนด Next.js + Tailwind; ใช้ Next.js แบบไม่มี backend ตาม `architecture.md` |
+| แผนเดิมระบุ static SPA | ผู้ใช้กำหนด Next.js + Tailwind; ใช้ Next.js + Tailwind ตาม `architecture.md` |
 | README ระบุ USDA 3 รายการ | CSV และ nutrition-sources ระบุ 5; ใช้ข้อมูลจริงและแสดงที่มา |
 | เอกสารเก่าระบุ Makro/Lotus | dataset ปัจจุบันคือ Big C Online และ Makro เท่านั้น |
 | T08 เรียกตะกร้า ~฿690 ว่า reachable | ถ้าเป็นราคาฐาน รวม 5% = ฿724.50 ยังไม่รวมส่ง จึงไม่ผ่านงบ ฿700 |

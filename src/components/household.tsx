@@ -7,8 +7,9 @@ import { CATEGORY_LABELS, DEFAULT_INPUT, EXCLUSIONS, MODES } from '../lib/domain
 import type { Basket, Exclusion, Fulfillment, Mode, Offer, Plan, PlanInput } from '../lib/domain/model';
 import { lineTotals } from '../lib/domain/pricing';
 import { lineReason, solve } from '../lib/domain/solver';
-import { newOrderId, submitOrder } from '../lib/storage/orders';
-import { useOrders } from '../lib/storage/use-orders';
+import { changeOrder, newOrderId, useOrders } from '../lib/storage/use-orders';
+import { householdOffers } from '../lib/domain/business';
+import type { SellerOption } from '../lib/domain/business';
 import { date, fulfillmentLabel, money, number } from './format';
 import { TotalsBreakdown } from './totals';
 
@@ -156,24 +157,27 @@ function Results({ result, input, selectedShop, onSelect, onReview }: {
   );
 }
 
-export function Household() {
+export function Household({ sellers, accountId }: { sellers: SellerOption[]; accountId: string }) {
   const [fields, setFields] = useState({ budget: '700', days: '7', people: '2' });
   const [mode, setMode] = useState<Mode>('budget');
   const [exclusions, setExclusions] = useState<Exclusion[]>(DEFAULT_INPUT.exclusions);
   const [omitted, setOmitted] = useState<string[]>([]);
   const [manual, setManual] = useState<Record<string, string>>({});
   const [fulfillment, setFulfillment] = useState<Fulfillment>(DEFAULT_INPUT.fulfillment);
-  const [calculation, setCalculation] = useState(() => ({ input: DEFAULT_INPUT, result: solve(offers, DEFAULT_INPUT) }));
+  const [calculation, setCalculation] = useState(() => ({ input: DEFAULT_INPUT, result: solve(householdOffers(offers, sellers), DEFAULT_INPUT) }));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [selectedShop, setSelectedShop] = useState<string>();
   const [pending, setPending] = useState<{ basket: Basket; id: string }>();
   const [sent, setSent] = useState<string>();
+  const [sellerId, setSellerId] = useState('');
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
   const results = useRef<HTMLDivElement>(null);
-  const orders = useOrders();
-  const latest = orders.find((order) => order.id === sent) ?? orders[0];
+  const { orders, refresh } = useOrders(accountId);
+  const latest = orders.find((order) => sent && order.id.endsWith(':' + sent + ':0')) ?? orders[0];
+  const matchingSellers = sellers.filter((seller) => seller.catalog === pending?.basket.shop);
 
   useEffect(() => {
     if (pending && dialog.current && !dialog.current.open) dialog.current.showModal();
@@ -188,7 +192,7 @@ export function Household() {
     };
     setBusy(true);
     window.setTimeout(() => {
-      setCalculation({ input, result: solve(offers, input) });
+      setCalculation({ input, result: solve(householdOffers(offers, sellers), input) });
       setSelectedShop(undefined);
       setDirty(false);
       setBusy(false);
@@ -198,18 +202,22 @@ export function Household() {
 
   function review(basket: Basket) {
     setError('');
+    setSellerId(sellers.find((seller) => seller.catalog === basket.shop)?.id ?? '');
     setPending({ basket, id: newOrderId() });
   }
 
-  function confirm() {
-    if (!pending) return;
+  async function confirm() {
+    if (!pending || !sellerId || sending) return;
+    setSending(true);
+    setError('');
     try {
-      submitOrder(pending.basket, calculation.input.fulfillment, pending.id);
+      await changeOrder(accountId, 'POST', { id: pending.id, sellerId, input: calculation.input, quote: pending.basket.totals.total });
       setSent(pending.id);
       dialog.current?.close();
-    } catch {
-      setError('บันทึกออเดอร์ไม่ได้ กรุณาตรวจว่าหน้านี้อนุญาตให้บันทึกข้อมูลในเบราว์เซอร์');
-    }
+      await refresh();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'ส่งออเดอร์ไม่ได้ กรุณาลองอีกครั้ง');
+    } finally { setSending(false); }
   }
 
   return (
@@ -250,15 +258,23 @@ export function Household() {
                 <p className="mt-2 text-sm text-muted">{MODES.find((item) => item.id === mode)?.description}</p>
               </fieldset>
               <fieldset className="min-w-0 rounded-xl bg-canvas px-3 pb-3">
-                <legend className="px-1 font-bold">อาหารที่ไม่รับ</legend>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {EXCLUSIONS.map((item) => (
-                    <label key={item.id} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-white px-2.5 text-sm has-checked:border-forest has-checked:bg-leaf">
-                      <input type="checkbox" checked={exclusions.includes(item.id)} className="size-4 shrink-0 accent-forest" onChange={() => setExclusions((old) => old.includes(item.id) ? old.filter((id) => id !== item.id) : [...old, item.id])} />
-                      {item.label}
-                    </label>
-                  ))}
-                </div>
+                <legend className="px-1 font-bold">อาหารที่แพ้หรือไม่รับตามศาสนา</legend>
+                {([
+                  ['อาหารที่แพ้หรือทานไม่ได้', EXCLUSIONS.filter((item) => item.id !== 'pork' && item.id !== 'beef')],
+                  ['ข้อจำกัดตามศาสนา', EXCLUSIONS.filter((item) => item.id === 'pork' || item.id === 'beef')],
+                ] as const).map(([label, options]) => (
+                  <fieldset key={label} className="mt-3 min-w-0">
+                    <legend className="text-sm font-semibold">{label}</legend>
+                    <div className="mt-1 flex flex-wrap gap-2">
+                      {options.map((item) => (
+                        <label key={item.id} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-white px-2.5 text-sm has-checked:border-forest has-checked:bg-leaf">
+                          <input type="checkbox" checked={exclusions.includes(item.id)} className="size-4 shrink-0 accent-forest" onChange={() => setExclusions((old) => old.includes(item.id) ? old.filter((id) => id !== item.id) : [...old, item.id])} />
+                          {item.label}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                ))}
                 <details className="mt-2 rounded-xl border border-line px-3">
                   <summary className="disclosure flex items-center justify-between gap-2">ตัดวัตถุดิบเพิ่มเติม{omitted.length ? ` (${omitted.length})` : ''}</summary>
                   <div className="mb-2 grid max-h-60 grid-cols-1 gap-x-2 overflow-y-auto sm:grid-cols-2">
@@ -269,7 +285,7 @@ export function Household() {
                     ))}
                   </div>
                 </details>
-                <p className="mt-2 text-sm text-muted">ระบบไม่รับประกันปลอดสารก่อภูมิแพ้หรือการปนเปื้อนข้าม</p>
+                <p className="mt-2 text-sm text-muted">ระบบกรองจากข้อมูลในแค็ตตาล็อก กรุณาตรวจส่วนผสม การปนเปื้อนข้าม และการรับรองทางศาสนากับผู้ขาย</p>
               </fieldset>
               {mode === 'manual' && (
                 <fieldset className="min-w-0 space-y-2">
@@ -319,11 +335,17 @@ export function Household() {
           <>
             <p className="mt-2 mb-4 text-muted">{pending.basket.shop} · {fulfillmentLabel(calculation.input.fulfillment)} · {pending.basket.lines.length} วัตถุดิบ</p>
             <TotalsBreakdown totals={pending.basket.totals} />
-            <p className="mt-4 text-sm text-muted">ส่งไปยังหน้าร้านในเดโมบนเบราว์เซอร์นี้ ระบบไม่รับประกันปลอดสารก่อภูมิแพ้หรือการปนเปื้อนข้าม</p>
+            <label className="mt-4 block text-sm font-semibold">ผู้ขายวัตถุดิบ
+              <select className="field mt-1" value={sellerId} onChange={(event) => setSellerId(event.target.value)} disabled={sending || !matchingSellers.length}>
+                {!matchingSellers.length && <option value="">ยังไม่มีผู้ขายที่ใช้แค็ตตาล็อกนี้</option>}
+                {matchingSellers.map((seller) => <option key={seller.id} value={seller.id}>{seller.name}</option>)}
+              </select>
+            </label>
+            <p className="mt-4 text-sm text-muted">ออเดอร์จะส่งให้บัญชีผู้ขายที่เลือก ระบบกรองจากข้อมูลในแค็ตตาล็อก กรุณาตรวจส่วนผสม การปนเปื้อนข้าม และการรับรองทางศาสนากับผู้ขาย</p>
             {error && <p role="alert" className="mt-3 text-sm text-red-800">{error}</p>}
             <div className="mt-5 flex flex-wrap justify-end gap-2">
               <button type="button" className="button-secondary" onClick={() => dialog.current?.close()}>กลับไปดูตะกร้า</button>
-              <button type="button" className="checkout-button sm:w-auto" onClick={confirm}>ยืนยันส่งออเดอร์</button>
+              <button type="button" className="checkout-button sm:w-auto" disabled={!sellerId || sending} onClick={confirm}>{sending ? 'กำลังส่ง…' : 'ยืนยันส่งออเดอร์'}</button>
             </div>
           </>
         )}
