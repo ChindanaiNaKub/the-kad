@@ -32,7 +32,7 @@ function sameOrigin(request: Request) {
 export async function GET(request: Request) {
   const auth = await requestAccount(request);
   if ('status' in auth) return unauthorized(auth.status);
-  return json({ orders: listOrders(auth.account) });
+  return json({ orders: await listOrders(auth.account) });
 }
 
 export async function POST(request: Request) {
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     payload = JSON.parse(body);
   }
   catch { return json({ error: 'ข้อมูลออเดอร์ไม่ถูกต้อง' }, 400); }
-  const error = placePurchase(account, payload);
+  const error = await placePurchase(account, payload);
   return error ? json({ error }, 400) : json({ ok: true });
 }
 
@@ -70,6 +70,6 @@ export async function PATCH(request: Request) {
   if (!id || typeof lineId !== 'string' || (status !== 'pending' && status !== 'picked' && status !== 'out')) {
     return json({ error: 'ข้อมูลรายการไม่ถูกต้อง' }, 400);
   }
-  if (!setOrderLineStatus(account, id, lineId, status)) return json({ error: 'ไม่พบรายการในออเดอร์ของคุณ' }, 404);
+  if (!await setOrderLineStatus(account, id, lineId, status)) return json({ error: 'ไม่พบรายการในออเดอร์ของคุณ' }, 404);
   return json({ ok: true });
 }

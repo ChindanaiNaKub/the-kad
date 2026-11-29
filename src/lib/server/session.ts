@@ -21,7 +21,7 @@ export async function currentAccount(role?: Role) {
   const jar = await cookies();
   if (role) return accountForToken(jar.get(COOKIE[role])?.value);
   for (const slot of slots) {
-    const account = accountForToken(jar.get(slot)?.value);
+    const account = await accountForToken(jar.get(slot)?.value);
     if (account) return account;
   }
   return null;
@@ -29,7 +29,7 @@ export async function currentAccount(role?: Role) {
 
 export async function currentAccounts(): Promise<Account[]> {
   const jar = await cookies();
-  const accounts = slots.map((slot) => accountForToken(jar.get(slot)?.value));
+  const accounts = await Promise.all(slots.map((slot) => accountForToken(jar.get(slot)?.value)));
   return accounts.filter((account): account is Account => account !== null);
 }
 
@@ -45,7 +45,7 @@ export async function requireRole(role: Role) {
 
 export async function setSession(role: Role, token: string) {
   const jar = await cookies();
-  revokeSession(jar.get(COOKIE[role])?.value);
+  await revokeSession(jar.get(COOKIE[role])?.value);
   jar.set(COOKIE[role], token, {
     path: '/', httpOnly: true, sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production' && process.env.KAAD_ALLOW_HTTP !== '1',
@@ -55,6 +55,6 @@ export async function setSession(role: Role, token: string) {
 
 export async function clearSession(role: Role) {
   const jar = await cookies();
-  revokeSession(jar.get(COOKIE[role])?.value);
+  await revokeSession(jar.get(COOKIE[role])?.value);
   jar.delete(COOKIE[role]);
 }

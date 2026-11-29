@@ -16,6 +16,6 @@
     "incremental": true,
     "plugins": [{ "name": "next" }]
   },
-  "include": ["next-env.d.ts", "next.config.ts", "src/**/*.ts", "src/**/*.tsx", "scripts/*.ts", "tests/**/*.ts", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
+  "include": ["next.config.ts", "vite.config.ts", "cloudflare.config.ts", ".cloudflare/types", "src/**/*.ts", "src/**/*.tsx", "scripts/*.ts", "tests/**/*.ts"],
   "exclude": ["node_modules"]
 }

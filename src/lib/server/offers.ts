@@ -7,48 +7,51 @@ type StoredOffer = Omit<Offer, 'orderable' | 'mock' | 'allergens'> & {
   allergens: string;
 };
 
-export function listOffers(): Offer[] {
-  const rows = db().prepare(`
+type ImportOffer = Offer & {
+  nameEn: string;
+  minPrice: number;
+  maxPrice: number;
+  asSoldUnitPrice: number;
+  priceBasis: string;
+  pieceGrams?: number;
+};
+
+const columns = `shop, vendor, id, name, nameEn, category, orderable, mock, soldAs, unit, soldUnit, unitGrams, photo,
+  packGrams, packCount, pieceGrams, packPrice, minPrice, maxPrice, asSoldUnitPrice, unitPrice,
+  energy, protein, yieldRatio, allergens, source, date, time, priceBasis, note`;
+
+export async function listOffers(): Promise<Offer[]> {
+  const { results } = await (await db()).prepare(`
     SELECT shop, vendor, id, name, category, orderable, mock, soldAs, unit, soldUnit, unitGrams, photo,
       packGrams, packCount, packPrice, unitPrice, energy, protein, yieldRatio, allergens, source, date, time, note
     FROM offers ORDER BY rowid
-  `).all() as StoredOffer[];
-  return rows.map((row) => ({
+  `).all<StoredOffer>();
+  return results.map((row) => ({
     ...row, orderable: row.orderable === 1, mock: row.mock === 1, allergens: JSON.parse(row.allergens),
   }));
 }
 
-export function listCatalogs(): string[] {
-  return db().prepare('SELECT DISTINCT shop FROM offers WHERE orderable = 1 ORDER BY shop')
-    .all().map((row) => String(row.shop));
+export async function listCatalogs(): Promise<string[]> {
+  const { results } = await (await db()).prepare(
+    'SELECT DISTINCT shop FROM offers WHERE orderable = 1 ORDER BY shop',
+  ).all<{ shop: string }>();
+  return results.map((row) => row.shop);
 }
 
-export function replaceOffers(snapshot: string): number {
-  const rows = JSON.parse(snapshot);
+export async function replaceOffers(snapshot: string): Promise<number> {
+  const rows = JSON.parse(snapshot) as ImportOffer[];
   if (!Array.isArray(rows) || !rows.length) throw new Error('The offer snapshot is empty.');
-  const database = db();
-  database.exec('BEGIN IMMEDIATE');
-  try {
-    database.exec('DELETE FROM offers');
-    const result = database.prepare(`
-      INSERT INTO offers (
-        shop, vendor, id, name, nameEn, category, orderable, mock, soldAs, unit, soldUnit, unitGrams, photo,
-        packGrams, packCount, pieceGrams, packPrice, minPrice, maxPrice, asSoldUnitPrice, unitPrice,
-        energy, protein, yieldRatio, allergens, source, date, time, priceBasis, note
-      )
-      SELECT value ->> 'shop', value ->> 'vendor', value ->> 'id', value ->> 'name', value ->> 'nameEn',
-        value ->> 'category', value ->> 'orderable', value ->> 'mock', value ->> 'soldAs',
-        value ->> 'unit', value ->> 'soldUnit', value ->> 'unitGrams', value ->> 'photo',
-        value ->> 'packGrams', value ->> 'packCount', value ->> 'pieceGrams', value ->> 'packPrice',
-        value ->> 'minPrice', value ->> 'maxPrice', value ->> 'asSoldUnitPrice', value ->> 'unitPrice',
-        value ->> 'energy', value ->> 'protein', value ->> 'yieldRatio', value -> 'allergens',
-        value ->> 'source', value ->> 'date', value ->> 'time', value ->> 'priceBasis', value ->> 'note'
-      FROM json_each(?)
-    `).run(snapshot);
-    database.exec('COMMIT');
-    return Number(result.changes);
-  } catch (error) {
-    database.exec('ROLLBACK');
-    throw error;
-  }
+  const database = await db();
+  const insert = database.prepare(`INSERT INTO offers (${columns}) VALUES (${Array.from({ length: 30 }, () => '?').join(', ')})`);
+  const statements = [
+    database.prepare('DELETE FROM offers'),
+    ...rows.map((row) => insert.bind(
+      row.shop, row.vendor, row.id, row.name, row.nameEn, row.category, Number(row.orderable), Number(row.mock),
+      row.soldAs, row.unit, row.soldUnit, row.unitGrams, row.photo, row.packGrams, row.packCount, row.pieceGrams ?? null,
+      row.packPrice, row.minPrice, row.maxPrice, row.asSoldUnitPrice, row.unitPrice, row.energy, row.protein,
+      row.yieldRatio, JSON.stringify(row.allergens), row.source, row.date, row.time, row.priceBasis, row.note,
+    )),
+  ];
+  const results = await database.batch(statements);
+  return results.slice(1).reduce((count, result) => count + result.meta.changes, 0);
 }

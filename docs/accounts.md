@@ -17,14 +17,21 @@
 
 ```bash
 npm ci
+cf d1 create --name kaad
 npm run db:migrate
+npm run db:accounts:import
 npm run db:seed
 npm run dev
 ```
 
-`db:seed` สร้างบัญชีร้านอาหารหนึ่งบัญชี และบัญชีแผงหนึ่งบัญชีต่อแผง คำสั่งแสดงรหัสผ่านสุ่มของบัญชีที่เพิ่งสร้าง
+บันทึก ID จาก `cf d1 create` ใน `src/lib/server/d1-config.ts` ก่อนใช้ฐานข้อมูลใหม่
 
-- ฐานข้อมูลเริ่มต้นอยู่ที่ `.kaad/kaad.sqlite` ใช้ `KAAD_DB_PATH` ระบุที่เก็บถาวร
-- ใช้ SQLite ของ Node.js 22.18+ และพื้นที่เขียนถาวร
+`db:seed` สร้างบัญชีตัวอย่างใน D1 จำลองของเครื่อง คำสั่งแสดงรหัสผ่านสุ่มของบัญชีที่เพิ่งสร้าง
+
+- แอปใช้ Cloudflare D1; local dev และ migrations ใช้ `cf` CLI
+- `npm run db:migrate` สร้าง schema และนำเข้าข้อเสนอใน D1 จำลอง
+- `npm run db:migrate:remote` ย้าย schema และข้อเสนอไป D1 จริง
+- `npm run db:accounts:import` คัดลอกบัญชีและ password hashes จาก `.kaad/kaad.sqlite` ไป D1 จริง
+- การนำเข้าบัญชีไม่คัดลอก session หรือออเดอร์
 - เก็บแฮชรหัสผ่านด้วย scrypt และใช้ session cookie แบบ HttpOnly อายุ 7 วัน แยกคุกกี้ตามบทบาท จึงเข้าสู่ระบบผู้ซื้อและแผงในเบราว์เซอร์เดียวกันได้ และออกจากระบบทีละบทบาท
 - เดโมยังไม่มีอีเมลยืนยัน รีเซ็ตรหัสผ่าน หรือ payment

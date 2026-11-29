@@ -32,15 +32,15 @@ async function matchesPassword(password: string, stored?: string) {
   return timingSafeEqual(actual, Buffer.from(hash, 'hex'));
 }
 
-export function attemptAllowed(key: string, limit = 8) {
+export async function attemptAllowed(key: string, limit = 8) {
   const now = Date.now();
-  const database = db();
-  database.prepare('DELETE FROM auth_limits WHERE expires_at <= ?').run(now);
-  const row = database.prepare(`
+  const database = await db();
+  await database.prepare('DELETE FROM auth_limits WHERE expires_at <= ?').bind(now).run();
+  const row = await database.prepare(`
     INSERT INTO auth_limits VALUES (?, 1, ?)
     ON CONFLICT(key) DO UPDATE SET attempts = min(attempts + 1, ?)
     RETURNING attempts
-  `).get(digest(key), now + 15 * 60_000, limit + 1);
+  `).bind(digest(key), now + 15 * 60_000, limit + 1).first<{ attempts: number }>();
   return Number(row?.attempts) <= limit;
 }
 
@@ -49,18 +49,20 @@ export async function createAccount(email: string, password: string, name: strin
   name = name.trim();
   if (!validEmail(email) || !validPassword(password) || !name || name.length > 80
     || !['business_customer', 'seller'].includes(role)
-    || (role === 'seller' && !listCatalogs().includes(catalog ?? ''))) return null;
+    || (role === 'seller' && !(await listCatalogs()).includes(catalog ?? ''))) return null;
   const id = randomUUID();
   const hash = await hashPassword(password);
-  const result = db().prepare('INSERT INTO users VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING')
-    .run(id, email, name, role, hash, role === 'seller' ? catalog : null);
-  return result.changes ? { id, email, name, role } : null;
+  const result = await (await db()).prepare('INSERT INTO users VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING')
+    .bind(id, email, name, role, hash, role === 'seller' ? catalog : null).run();
+  return result.meta.changes ? { id, email, name, role } : null;
 }
 
 async function verifyCredentials(email: string, password: string) {
   email = emailAddress(email);
   if (!validEmail(email) || !password || Buffer.byteLength(password) > 256) return null;
-  const user = db().prepare('SELECT id, email, name, role, password FROM users WHERE email = ?').get(email) as (Account & { password: string }) | undefined;
+  const user = await (await db()).prepare(
+    'SELECT id, email, name, role, password FROM users WHERE email = ?',
+  ).bind(email).first<Account & { password: string }>();
   if (!user || (user.role !== 'business_customer' && user.role !== 'seller')) return null;
   return await matchesPassword(password, user.password) ? user : null;
 }
@@ -73,82 +75,76 @@ export async function authenticate(email: string, password: string): Promise<Acc
 export async function authenticateSession(email: string, password: string) {
   const user = await verifyCredentials(email, password);
   if (!user) return null;
-  const token = insertSession(user.id, user.password);
+  const token = await insertSession(user.id, user.password);
   return token ? { token, role: user.role } : null;
 }
 
-function insertSession(userId: string, expectedPassword: string | null) {
+async function insertSession(userId: string, expectedPassword: string | null) {
   const token = randomBytes(32).toString('hex');
   const now = Date.now();
-  const database = db();
-  database.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now);
-  // A login verified before a concurrent password change must not create a new session after it.
-  const result = database.prepare(`
+  const database = await db();
+  await database.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now).run();
+  const result = await database.prepare(`
     INSERT INTO sessions (token_hash, user_id, expires_at)
     SELECT ?, id, ? FROM users WHERE id = ? AND (? IS NULL OR password = ?)
-  `).run(digest(token), now + SESSION_SECONDS * 1000, userId, expectedPassword, expectedPassword);
-  return result.changes ? token : null;
+  `).bind(digest(token), now + SESSION_SECONDS * 1000, userId, expectedPassword, expectedPassword).run();
+  return result.meta.changes ? token : null;
 }
 
-export function createSession(userId: string) {
-  const token = insertSession(userId, null);
+export async function createSession(userId: string) {
+  const token = await insertSession(userId, null);
   if (!token) throw new Error('Cannot create a session for a missing account.');
   return token;
 }
 
-export function accountForToken(token?: string): Account | null {
+export async function accountForToken(token?: string): Promise<Account | null> {
   if (!validToken(token)) return null;
-  const account = db().prepare(`
+  const account = await (await db()).prepare(`
     SELECT users.id, email, name, role FROM sessions JOIN users ON users.id = sessions.user_id
     WHERE token_hash = ? AND expires_at > ?
-  `).get(digest(token), Date.now()) as Account | undefined;
-  return account && (account.role === 'business_customer' || account.role === 'seller') ? { ...account } : null;
+  `).bind(digest(token), Date.now()).first<Account>();
+  return account && (account.role === 'business_customer' || account.role === 'seller') ? account : null;
 }
 
-export function revokeSession(token?: string) {
-  if (validToken(token)) db().prepare('DELETE FROM sessions WHERE token_hash = ?').run(digest(token));
+export async function revokeSession(token?: string) {
+  if (validToken(token)) await (await db()).prepare('DELETE FROM sessions WHERE token_hash = ?').bind(digest(token)).run();
 }
 
-export function changeDisplayName(token: string | undefined, name: string): 'saved' | 'invalid' | 'signed-out' {
+export async function changeDisplayName(token: string | undefined, name: string): Promise<'saved' | 'invalid' | 'signed-out'> {
   if (!validToken(token)) return 'signed-out';
   name = name.trim();
   if (!name || name.length > 80 || /[\p{Cc}\p{Bidi_Control}]/u.test(name)) return 'invalid';
-  const result = db().prepare(`
+  const result = await (await db()).prepare(`
     UPDATE users SET name = ? WHERE id = (
       SELECT user_id FROM sessions WHERE token_hash = ? AND expires_at > ?
     )
-  `).run(name, digest(token), Date.now());
-  return result.changes ? 'saved' : 'signed-out';
+  `).bind(name, digest(token), Date.now()).run();
+  return result.meta.changes ? 'saved' : 'signed-out';
 }
 
 export async function changePassword(token: string | undefined, current: string, next: string) {
   if (!validToken(token)) return 'signed-out';
   const tokenHash = digest(token);
-  const database = db();
-  const user = database.prepare(`
+  const database = await db();
+  const user = await database.prepare(`
     SELECT users.id, password FROM sessions JOIN users ON users.id = sessions.user_id
     WHERE token_hash = ? AND expires_at > ?
-  `).get(tokenHash, Date.now()) as { id: string; password: string } | undefined;
+  `).bind(tokenHash, Date.now()).first<{ id: string; password: string }>();
   if (!user) return 'signed-out';
   if (!validPassword(next) || current === next) return 'invalid';
-  if (!attemptAllowed('change-password:' + user.id, 5)) return 'limited';
+  if (!await attemptAllowed('change-password:' + user.id, 5)) return 'limited';
   if (!current || Buffer.byteLength(current) > 256 || !await matchesPassword(current, user.password)) return 'incorrect';
   const hash = await hashPassword(next);
 
-  database.exec('BEGIN IMMEDIATE');
-  try {
-    const result = database.prepare(`
+  const [updated] = await database.batch([
+    database.prepare(`
       UPDATE users SET password = ? WHERE id = ? AND password = ?
         AND EXISTS (SELECT 1 FROM sessions WHERE token_hash = ? AND user_id = users.id AND expires_at > ?)
-    `).run(hash, user.id, user.password, tokenHash, Date.now());
-    if (result.changes) {
-      database.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id);
-      database.prepare('DELETE FROM auth_limits WHERE key = ?').run(digest('change-password:' + user.id));
-    }
-    database.exec('COMMIT');
-    return result.changes ? 'saved' : 'signed-out';
-  } catch (error) {
-    database.exec('ROLLBACK');
-    throw error;
-  }
+    `).bind(hash, user.id, user.password, tokenHash, Date.now()),
+    database.prepare('DELETE FROM sessions WHERE user_id = ? AND EXISTS (SELECT 1 FROM users WHERE id = ? AND password = ?)')
+      .bind(user.id, user.id, hash),
+    database.prepare('DELETE FROM auth_limits WHERE key = ? AND EXISTS (SELECT 1 FROM users WHERE id = ? AND password = ?)')
+      .bind(digest('change-password:' + user.id), user.id, hash),
+  ]);
+  return updated.meta.changes ? 'saved' : 'signed-out';
 }

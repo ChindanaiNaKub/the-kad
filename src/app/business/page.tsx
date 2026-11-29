@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: 'จัดตะกร้าวัต
 
 export default async function BusinessPage() {
   const account = await requireRole('business_customer');
-  const offers = listOffers().filter((offer) => offer.orderable);
+  const offers = (await listOffers()).filter((offer) => offer.orderable);
   return (
     <Shell active="business" account={account}>
       <MarketBasket accountId={account.id} offers={offers} markets={marketNames(offers)} />

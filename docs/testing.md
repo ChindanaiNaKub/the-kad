@@ -11,7 +11,14 @@ npm run build
 git diff --check
 ```
 
-`npm test` ใช้ Node.js 22.18 ขึ้นไป และเตรียม JSON จาก `offers.csv` ด้วย Python 3 ก่อนทดสอบ
+`npm test` ใช้ Python 3 และ D1 จำลอง; คำสั่ง `cf` ต้องใช้ Node.js 22.23+, 24.22+ หรือ 26.12+
+
+## Cloudflare
+
+- `npm run cf:typegen` ต้องทำหลังแก้ `cloudflare.config.ts`
+- `npm run db:migrate` ตรวจ migration และข้อมูลข้อเสนอใน D1 จำลอง
+- `npm run preview` ตรวจ Next.js บน runtime ของ Workers ก่อน deploy
+- `npm run deploy` ใช้บัญชี Cloudflare ที่ล็อกอิน `cf` และ D1 ID จริง
 
 ## ข้อมูล
 

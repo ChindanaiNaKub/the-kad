@@ -10,43 +10,44 @@ const object = (value: unknown): value is Record<string, unknown> => value !== n
 const integer = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
 
-export function listSellers(): SellerOption[] {
-  return db().prepare(`
+export async function listSellers(): Promise<SellerOption[]> {
+  const { results } = await (await db()).prepare(`
     SELECT id, name, catalog FROM users
     WHERE role = 'seller' AND catalog IN (SELECT DISTINCT shop FROM offers WHERE orderable = 1)
     ORDER BY rowid
-  `).all().map((row) => ({ id: String(row.id), name: String(row.name), catalog: String(row.catalog) }));
+  `).all<{ id: string; name: string; catalog: string }>();
+  return results;
 }
 
-export function listOrders(account: Account): Order[] {
+export async function listOrders(account: Account): Promise<Order[]> {
   const query = account.role === 'seller'
     ? 'SELECT snapshot, status FROM orders WHERE seller_id = ? ORDER BY created_at DESC, id DESC LIMIT 100'
     : 'SELECT snapshot, status FROM orders WHERE customer_id = ? ORDER BY created_at DESC, id DESC LIMIT 100';
-  return db().prepare(query).all(account.id).map((row) => {
-    const order = JSON.parse(String(row.snapshot)) as Order;
-    const status = row.status as Order['status'];
+  const { results } = await (await db()).prepare(query).bind(account.id).all<{ snapshot: string; status: Order['status'] }>();
+  return results.map((row) => {
+    const order = JSON.parse(row.snapshot) as Order;
     return {
-      ...order, status,
+      ...order, status: row.status,
       lines: order.lines.map((line) => ({
-        ...line, status: line.status ?? (status === 'accepted' ? 'picked' : 'pending'),
+        ...line, status: line.status ?? (row.status === 'accepted' ? 'picked' : 'pending'),
       })),
     };
   });
 }
 
-export function setOrderLineStatus(account: Account, id: string, lineId: string, status: OrderLineStatus): boolean {
+export async function setOrderLineStatus(account: Account, id: string, lineId: string, status: OrderLineStatus): Promise<boolean> {
   if (account.role !== 'seller') return false;
   if (status !== 'pending' && status !== 'picked' && status !== 'out') return false;
-  const database = db();
-  database.exec('BEGIN IMMEDIATE');
-  try {
-    const row = database.prepare('SELECT snapshot, status FROM orders WHERE id = ? AND seller_id = ?').get(id, account.id);
-    if (!row || row.status === 'accepted') { database.exec('COMMIT'); return false; }
-    const order = JSON.parse(String(row.snapshot)) as Order;
+  const database = await db();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const row = await database.prepare('SELECT snapshot, status FROM orders WHERE id = ? AND seller_id = ?')
+      .bind(id, account.id).first<{ snapshot: string; status: Order['status'] }>();
+    if (!row || row.status === 'accepted') return false;
+    const order = JSON.parse(row.snapshot) as Order;
     for (const entry of order.lines) entry.status ??= 'pending';
     const line = order.lines.find((entry) => entry.id === lineId);
-    if (!line) { database.exec('COMMIT'); return false; }
-    if (line.status === status) { database.exec('COMMIT'); return true; }
+    if (!line) return false;
+    if (line.status === status) return true;
     line.status = status;
     if (order.lines.every((entry) => entry.status !== 'pending')) {
       const goods = order.lines.filter((entry) => entry.status === 'picked').reduce((sum, entry) => sum + entry.cost, 0);
@@ -54,14 +55,13 @@ export function setOrderLineStatus(account: Account, id: string, lineId: string,
       order.status = 'accepted';
       order.totals = { goods, service, total: goods + service };
     }
-    const changed = Boolean(database.prepare('UPDATE orders SET status = ?, snapshot = ? WHERE id = ? AND seller_id = ?')
-      .run(order.status, JSON.stringify(order), id, account.id).changes);
-    database.exec('COMMIT');
-    return changed;
-  } catch (error) {
-    database.exec('ROLLBACK');
-    throw error;
+    const result = await database.prepare(`
+      UPDATE orders SET status = ?, snapshot = ?
+      WHERE id = ? AND seller_id = ? AND snapshot = ? AND status = 'submitted'
+    `).bind(order.status, JSON.stringify(order), id, account.id, row.snapshot).run();
+    if (result.meta.changes) return true;
   }
+  return false;
 }
 
 function readInput(value: unknown): MarketInput | string {
@@ -81,51 +81,45 @@ function readInput(value: unknown): MarketInput | string {
   return { market: value.market, budget: value.budget, mode: value.mode as MarketInput['mode'], lines };
 }
 
-export function placePurchase(account: Account, payload: unknown): string | null {
+export async function placePurchase(account: Account, payload: unknown): Promise<string | null> {
   if (account.role !== 'business_customer' || !object(payload)
     || typeof payload.id !== 'string' || !/^[a-f\d-]{36}$/i.test(payload.id)) return 'ข้อมูลออเดอร์ไม่ถูกต้อง';
   const input = readInput(payload.input);
   if (typeof input === 'string') return input;
-  const plan = solveMarket(listOffers(), input);
+  const plan = solveMarket(await listOffers(), input);
   if (plan.status === 'empty' || plan.status === 'missing' || !plan.sheets.length) return 'ตะกร้านี้ยังส่งไม่ได้ กรุณาตรวจรายการ';
   if (plan.total !== payload.quote) return 'ราคาตะกร้าเปลี่ยน กรุณาคำนวณใหม่';
-  const sellers = listSellers();
+  const sellers = await listSellers();
   const picked = plan.sheets.map((sheet) => {
     const seller = sellers.find((entry) => entry.catalog === sheet.stall);
     return seller ? { sheet, seller } : null;
   });
   if (picked.some((row) => !row)) return 'ยังไม่มีบัญชีแผงสำหรับรายการนี้';
 
-  const database = db();
+  const database = await db();
   const requestPrefix = account.id + ':' + payload.id;
-  if (database.prepare('SELECT 1 FROM orders WHERE id = ?').get(requestPrefix + ':0')) return null;
-  database.exec('BEGIN IMMEDIATE');
-  try {
-    const insert = database.prepare('INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING');
-    const createdAt = new Date().toISOString();
-    let allocated = 0;
-    for (const [index, row] of picked.entries()) {
-      const { sheet, seller } = row!;
-      const service = index === picked.length - 1
-        ? plan.service - allocated
-        : Math.round(sheet.goods * plan.service / Math.max(plan.goods, 1));
-      allocated += service;
-      const order: Order = {
-        id: requestPrefix + ':' + index, shop: sheet.stall, market: sheet.market, createdAt, status: 'submitted',
-        totals: { goods: sheet.goods, service, total: sheet.goods + service },
-        lines: sheet.lines.map((line) => ({
-          id: line.offer.id, name: line.offer.name, quantity: line.quantity, unit: line.unit,
-          unitGrams: line.offer.unitGrams, soldUnit: line.offer.soldUnit, requestedGrams: line.requestedGrams,
-          purchasedGrams: line.purchasedGrams, packages: line.packages,
-          surplusGrams: line.surplusGrams, cost: line.cost, photo: line.offer.photo, status: 'pending',
-        })),
-      };
-      insert.run(order.id, account.id, seller.id, createdAt, order.status, JSON.stringify(order));
-    }
-    database.exec('COMMIT');
-    return null;
-  } catch (error) {
-    database.exec('ROLLBACK');
-    throw error;
-  }
+  if (await database.prepare('SELECT 1 AS found FROM orders WHERE id = ?').bind(requestPrefix + ':0').first()) return null;
+  const insert = database.prepare('INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING');
+  const createdAt = new Date().toISOString();
+  let allocated = 0;
+  const statements = picked.map((row, index) => {
+    const { sheet, seller } = row!;
+    const service = index === picked.length - 1
+      ? plan.service - allocated
+      : Math.round(sheet.goods * plan.service / Math.max(plan.goods, 1));
+    allocated += service;
+    const order: Order = {
+      id: requestPrefix + ':' + index, shop: sheet.stall, market: sheet.market, createdAt, status: 'submitted',
+      totals: { goods: sheet.goods, service, total: sheet.goods + service },
+      lines: sheet.lines.map((line) => ({
+        id: line.offer.id, name: line.offer.name, quantity: line.quantity, unit: line.unit,
+        unitGrams: line.offer.unitGrams, soldUnit: line.offer.soldUnit, requestedGrams: line.requestedGrams,
+        purchasedGrams: line.purchasedGrams, packages: line.packages,
+        surplusGrams: line.surplusGrams, cost: line.cost, photo: line.offer.photo, status: 'pending',
+      })),
+    };
+    return insert.bind(order.id, account.id, seller!.id, createdAt, order.status, JSON.stringify(order));
+  });
+  await database.batch(statements);
+  return null;
 }

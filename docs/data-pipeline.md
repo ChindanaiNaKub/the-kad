@@ -11,7 +11,7 @@
 | `scripts/merge_data.py` | รวมข้อมูล เพิ่มชื่อและโภค และ sort |
 | `data/offers.csv` | ข้อมูลที่แอปใช้ 101 แถว: 90 แถวสั่งได้ + 11 แถวอ้างอิง |
 | `scripts/prepare_app_data.py` | ตรวจ CSV และแปลงเป็น JSON สำหรับนำเข้าและทดสอบ |
-| `npm run db:migrate` | แทนข้อมูลในตาราง `offers` ของ SQLite ใน transaction เดียว |
+| `npm run db:migrate` | แทนข้อมูลในตาราง `offers` ของ D1 ใน batch เดียว |
 
 สร้างใหม่จาก root:
 

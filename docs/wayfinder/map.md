@@ -13,6 +13,7 @@
 - ใบหยิบหนึ่งใบต่อแผง; ระบบสร้างออเดอร์แยกต่อแผง; ค่าบริการ 5% คิดครั้งเดียวจากยอดรวม; ไม่มีค่าส่ง.
 - ไม่มี AI ในแอป. ตัวเลือกแผงเป็นการคำนวณปกติ. เก็บ build log ของเครื่องมือที่ใช้สร้างแอป.
 - Track: **Smart Business**. ร้านอาหารเป็นผู้ใช้. ครัวเรือนอยู่ใน Future.
+- ปรับการเผยแพร่: ใช้ Vinext, Cloudflare Workers และ D1 แทน Node server กับ SQLite ในเครื่อง; ย้ายบัญชีแต่ยังไม่ย้ายออเดอร์เดิม
 - Safety Slide เปลี่ยนคำว่า "AI" เป็น "ระบบของเรา" และอธิบายข้อมูลจำลอง.
 - Stack: Next.js App Router + Tailwind + Node server + SQLite. Engine deterministic.
 - Tracker: local markdown. Ticket files อยู่ใน `docs/wayfinder/tickets/`.

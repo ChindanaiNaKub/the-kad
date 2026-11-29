@@ -13,7 +13,7 @@ const field = (data: FormData, key: string) => {
 export async function login(_previous: string, data: FormData): Promise<string> {
   const email = emailAddress(field(data, 'email'));
   if (!validEmail(email)) return 'กรุณากรอกอีเมลให้ถูกต้อง';
-  if (!attemptAllowed('login:' + email) || !attemptAllowed('login:global', 180)) {
+  if (!await attemptAllowed('login:' + email) || !await attemptAllowed('login:global', 180)) {
     return 'มีการลองเข้าสู่ระบบหลายครั้ง กรุณาลองใหม่ภายหลัง';
   }
   const session = await authenticateSession(email, field(data, 'password'));
@@ -30,12 +30,12 @@ export async function register(_previous: string, data: FormData): Promise<strin
   if (role !== 'business_customer' && role !== 'seller') return 'กรุณาเลือกประเภทบัญชี';
   if (!name || name.length > 80 || !validEmail(email)) return 'ตรวจชื่อและอีเมลแล้วลองอีกครั้ง';
   if (!validPassword(password)) return 'ใช้รหัสผ่านอย่างน้อย 12 ตัวอักษร และไม่เกิน 256 ไบต์';
-  if (!attemptAllowed('register:' + email, 4) || !attemptAllowed('register:global', 60)) {
+  if (!await attemptAllowed('register:' + email, 4) || !await attemptAllowed('register:global', 60)) {
     return 'มีการลองสมัครหลายครั้ง กรุณาลองใหม่ภายหลัง';
   }
   const account = await createAccount(email, password, name, role, field(data, 'catalog'));
   if (!account) return 'สมัครบัญชีไม่ได้ หากเคยสมัครด้วยอีเมลนี้แล้ว ให้ลองเข้าสู่ระบบ';
-  await setSession(account.role, createSession(account.id));
+  await setSession(account.role, await createSession(account.id));
   redirect(homeFor(account.role));
 }
 
@@ -47,7 +47,7 @@ async function roleToken(data: FormData) {
 }
 
 export async function saveDisplayName(_previous: NameFeedback | null, data: FormData): Promise<NameFeedback> {
-  const result = changeDisplayName(await roleToken(data), field(data, 'name'));
+  const result = await changeDisplayName(await roleToken(data), field(data, 'name'));
   if (result === 'signed-out') redirect('/login/');
   if (result === 'invalid') return { ok: false, message: 'ใช้ชื่อ 1–80 ตัวอักษรและหลีกเลี่ยงอักขระควบคุม' };
   revalidatePath('/settings/');
