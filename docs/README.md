@@ -4,6 +4,7 @@ Kaad ช่วยร้านอาหารติ๊กวัตถุดิบ
 
 | หัวข้อ | อ่านเมื่อ |
 |---|---|
+| [Business Flow](business-flow.md) | ดูขั้นตอนบริการตั้งแต่ร้านอาหารส่งรายการจนถึงรับที่ตลาดหรือจัดส่ง |
 | [Product and scope](product.md) | ทำความเข้าใจผู้ใช้ สองท่า และขอบเขตเดโม |
 | [Architecture](architecture.md) | เริ่มหรือเปลี่ยนโครงสร้าง Next.js |
 | [Frontend](frontend.md) | ชื่อ Kaad, หัวเว็บ, สี, Tailwind และกฎห้าม inline CSS |
